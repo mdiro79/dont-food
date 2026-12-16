@@ -1,0 +1,41 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>نقشه‌راه مهندسی بازی | Dont Food</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0e1828;color:#f8eedb;font:17px/1.95 Tahoma,sans-serif;max-width:1180px;padding:0 4vw 80px}header{background:linear-gradient(transparent 35%,#0e1828),url(data:image/jpeg;base64,HERO_HERE) center 51%/cover;height:clamp(245px,35vw,430px);display:flex;flex-direction:column;justify-content:end;padding:2vw}h1{font-size:clamp(32px,5vw,62px);margin:0;line-height:1.4}strong,small,h2{color:#ffd18b}nav,section{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}button,input{font:inherit;color:inherit;accent-color:#70d5be}button,#q{border:1px solid #496071;border-radius:8px;background:#1a293a;padding:6px 13px;cursor:pointer}button:hover,.on{background:#ffcf86;color:#152033}progress{width:100%;accent-color:#80dac6}article{border-right:2px solid #486278;padding:0 22px 22px}h3{margin:0;color:#90e0cd}h3:before{content:'◆';margin-right:-33px;margin-left:15px;background:#0e1828}label{display:block;cursor:pointer;padding:5px 0}input[type=checkbox]{width:19px;height:19px;vertical-align:middle;margin-left:10px}label:has(:checked){opacity:.6;text-decoration:line-through}label:last-child{color:#ffcf96}#q{width:100%;cursor:text}footer{color:#aac2cb;font-size:14px}small{display:block}button{font-size:15px}
+</style>
+<header><strong>DONT FOOD　 /　 دفتر مهندسی</strong><h1>نقشه‌راه مهندسی بازی</h1>۸ فصل　◆　۳۲ ایستگاه　◆　۱۲۸ کار و ۳۲ آزمون</header>
+<div id="score" aria-live="polite"></div><progress max="160" value="0"></progress>
+<nav></nav><input id="q" placeholder="جست‌وجو در همهٔ فصل‌ها…" aria-label="جست‌وجو"><section><button id="next">اولین کار باز</button><button id="save">خروجی پیشرفت</button><button id="restore">بازیابی پیشرفت</button><input id="file" type="file" accept=".json" hidden></section>
+<main></main><footer>تیک‌ها فقط در همین مرورگر ذخیره می‌شوند. برای جابه‌جایی یا پشتیبان‌گیری خروجی بگیر. پیش از شروع هر ایستگاه، آزمون قبلی را انجام بده.</footer>
+<script>
+const chapters=DATA_HERE, key='dont-food-v1', $=s=>document.querySelector(s), fa=n=>n.toLocaleString('fa-IR'), id=n=>'S'+String(n+1).padStart(2,'0')
+let done=new Set(),page=0
+try{done=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
+function stats(){
+$('#score').textContent=fa(done.size)+' از ۱۶۰ گام   •   '+fa(Math.round(done.size/1.6))+'٪'
+$('progress').value=done.size
+try{localStorage.setItem(key,JSON.stringify([...done]))}catch{$('#score').append(' • ذخیره غیرفعال است، خروجی بگیر')}
+document.querySelectorAll('nav button').forEach((b,i)=>{b.className=i===page&&!$('#q').value?'on':'';b.textContent=chapters[i][0]+([...done].filter(n=>Math.floor(n/20)===i).length===20?' ✓':'')})
+}
+function show(){
+let out='',term=$('#q').value.trim().toLowerCase()
+chapters.forEach(([title,list],i)=>{
+if(!term&&page!==i)return
+let body=''
+list.forEach(([name,...tasks],j)=>{
+let k=i*4+j
+if(term&&![title,name,...tasks,id(k)].join(' ').toLowerCase().includes(term))return
+body+='<article><h3>'+id(k)+'　'+name+'</h3><small>'+(k?'پیش‌نیاز　'+id(k-1):'شروع آزاد')+'</small>'+tasks.map((t,n)=>'<label><input type="checkbox" value="'+(5*k+n)+'" '+(done.has(5*k+n)?'checked':'')+'>'+(n===4?'آزمون پایان　':fa(n+1)+' · ')+t+'</label>').join('')+'</article>'
+})
+if(body)out+='<h2>'+title+'</h2>'+body
+})
+$('main').innerHTML=out||'موردی پیدا نشد';stats()
+}
+chapters.forEach((c,i)=>{let b=document.createElement('button');b.onclick=()=>{page=i;$('#q').value='';show()};$('nav').append(b)})
+$('main').onchange=e=>{let n=+e.target.value;e.target.checked?done.add(n):done.delete(n);stats()}
+$('#q').oninput=show
+$('#next').onclick=()=>{let n=0;while(done.has(n))n++;if(n===160)return alert('همهٔ گام‌ها ثبت شدند');page=Math.floor(n/20);$('#q').value='';show();let el=$('input[value="'+n+'"]');el.focus();el.scrollIntoView({block:'center'})}
+$('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({key,steps:[...done]})],{type:'application/json'}));a.download='dont-food-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('#restore').onclick=()=>$('#file').click()
+$('#file').onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text());if(obj.key!==key||!Array.isArray(obj.steps)||!obj.steps.every(n=>Number.isInteger(n)&&n>=0&&n<160))throw Error();if(confirm('تیک‌های فعلی با فایل جایگزین شوند؟')){done=new Set(obj.steps);show()}}catch{alert('فایل نامعتبر است')}e.target.value=''}
+show()
+</script></html>
