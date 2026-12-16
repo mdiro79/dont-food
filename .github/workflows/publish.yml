@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: |
           cp .github/*.md /tmp/
           git fetch origin 174e30e8b67d60543ca76805c6215a628240e773
@@ -22,6 +22,7 @@ jobs:
           unzip -q /tmp/editor.zip -d /tmp/
           mv /tmp/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot
           export PATH="/tmp:$PATH"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           unzip -jq /tmp/t.zip templates/linux_release.x86_64 templates/windows_release_x86_64.exe -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           godot --headless --import
           godot --headless -s tests/smoke.gd
@@ -31,6 +32,7 @@ jobs:
           bash launcher/package.sh
           mv ../DontFood-Win64-174e30e8.zip /tmp/DontFood-Launcher-0.1.0-Win64.zip
           cd /tmp
+          pwd
           ./Ember.x86_64 --headless --quit-after 12
           zip -q DontFood-Game-0.1.0-Win64.zip Ember.exe Ember.pck
           zip -q DontFood-Game-0.1.0-Linux64.zip Ember.x86_64
@@ -38,6 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd /tmp
+          pwd
           for part in game launcher; do
             sha256sum DontFood-${part^}-*.zip > "$part-SHA256SUMS.txt"
             gh release create "$part-v0.1.0" -R mdiro79/dont-food --target 174e30e8b67d60543ca76805c6215a628240e773 --prerelease --title "Dont Food · ${part^} 0.1.0" --notes-file "$part.md" DontFood-${part^}-*.zip "$part-SHA256SUMS.txt"
