@@ -60,6 +60,10 @@ for i,(title,_) in enumerate(rows):
         for n,t in enumerate(tasks):line(94+n*42,'□  '+t,'#fff6ee',28)
         line(268,'آزمون  ـ  '+test,gold,27)
 im.save(p/'atlas.png')
-(p.parent/'tasks.md').write_text('\n'.join(md)+'\n')
+tasks_path=p.parent/'tasks.md'
+checked=set()
+if tasks_path.exists():
+    checked={line.replace('- [x]', '- [ ]',1) for line in tasks_path.read_text().splitlines() if line.startswith('- [x]')}
+tasks_path.write_text('\n'.join(line.replace('- [ ]','- [x]',1) if line in checked else line for line in md)+'\n')
 data=json.dumps([[r[0],steps[i*4:i*4+4]] for i,r in enumerate(rows)],ensure_ascii=False)
 (p.parent/'atlas.html').write_text((p/'template.html').read_text().replace('DATA_HERE',data).replace('HERO_HERE',base64.b64encode((p/'valley.jpg').read_bytes()).decode()))
