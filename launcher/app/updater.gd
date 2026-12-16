@@ -108,7 +108,7 @@ func connection_state() -> String:
 	if status == 0:
 		return "connected"
 	var error_text := "".join(messages)
-	if "HTTP 401" in error_text or "gh auth login" in error_text:
+	if "HTTP 401" in error_text or "gh auth login" in error_text or "GH_TOKEN" in error_text:
 		return "login"
 	if "HTTP 404" in error_text:
 		return "denied"

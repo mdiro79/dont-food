@@ -24,7 +24,8 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           unzip -jq /tmp/t.zip templates/linux_release.x86_64 templates/windows_release_x86_64.exe -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           godot --headless --path launcher/app --import
-          TEST_GH_BIN=$(which gh) EXPECTED=login godot --headless --path launcher/app -s tests/session.gd
+          GITHUB_ACTIONS=false TEST_GH_BIN=$(which gh) EXPECTED=login godot --headless --path launcher/app -s tests/session.gd
+          TEST_GH_BIN=/usr/bin/false EXPECTED=offline godot --headless --path launcher/app -s tests/session.gd
           bash launcher/package.sh
           mv ../DontFood-Win64-${GITHUB_SHA:0:8}.zip /tmp/DontFood-Launcher-0.1.2-Win64.zip
       - env:
