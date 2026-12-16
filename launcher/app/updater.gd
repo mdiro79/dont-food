@@ -1,20 +1,24 @@
 extends RefCounted
 
-const API = "repos/mdiro79/dont-food/"
+const API = "https://api.github.com/repos/mdiro79/dont-food/"
+const RAW = "https://raw.githubusercontent.com/mdiro79/dont-food/"
 const BRANCH = "main"
 const LIMIT = 32 * 1024 * 1024
-var gh: String
+var client := OS.get_environment("SystemRoot").path_join("System32/curl.exe") if OS.get_name()=="Windows" else "/usr/bin/curl"
 var engine: String
 var home: String
 
-func _init(client, binary, storage):
-	gh = client
+func _init(binary, storage):
 	engine = binary
 	home = storage
 
+func request(url: String, args: Array, output: Array) -> int:
+	# Ignore curlrc so credentials and local settings cannot change the request.
+	return OS.execute(client, ["-q","--fail","--silent","--connect-timeout","8","--max-time","120","--user-agent","DontFood/0.1.3"] + args + [url],output)
+
 func api(endpoint):
 	var output = []
-	var result = OS.execute(gh, ["api","--hostname","github.com",API+endpoint],output)
+	var result = request(API+endpoint,["--max-time","14"],output)
 	if result != 0 or output.is_empty():
 		return {}
 	var response = JSON.parse_string(output[0])
@@ -43,7 +47,7 @@ func install(current: String):
 	var commit = api("commits/"+BRANCH)
 	var sha = str(commit.get("sha",""))
 	if sha.length()!=40 or not sha.is_valid_hex_number(false):
-		return "اتصال برقرار نشد. اینترنت و دسترسی حساب به مخزن را بررسی کن."
+		return "دریافت نسخه ناموفق بود. اتصال یا محدودیت درخواست‌های گیت‌هاب را بررسی کن."
 	if current.get_file()==sha:
 		return "آخرین نسخه را داری."
 	var tree = api("git/trees/"+sha+"?recursive=1")
@@ -67,21 +71,22 @@ func install(current: String):
 		var old = current.path_join(path)
 		if FileAccess.file_exists(old):
 			data = FileAccess.get_file_as_bytes(old)
-		if digest(data)!=entry.sha:
-			var blob = api("git/blobs/"+entry.sha)
-			if blob.get("encoding")!="base64":
-				return "دریافت فایل متوقف شد. دوباره تلاش کن."
-			data = Marshalls.base64_to_raw(blob.content.replace("\n",""))
-		if digest(data)!=entry.sha:
-			return "بررسی صحت فایل ناموفق بود."
 		var file = stage.path_join(path)
 		if DirAccess.make_dir_recursive_absolute(file.get_base_dir())!=OK:
 			return "پوشهٔ نصب قابل نوشتن نیست."
-		var out = FileAccess.open(file,FileAccess.WRITE)
-		if not out:
-			return "ذخیرهٔ فایل ناموفق بود."
-		out.store_buffer(data)
-		out.close()
+		if digest(data)==entry.sha:
+			var out = FileAccess.open(file,FileAccess.WRITE)
+			if not out:
+				return "ذخیرهٔ فایل ناموفق بود."
+			out.store_buffer(data)
+			out.close()
+		else:
+			var segments = PackedStringArray()
+			for part in path.split("/"):
+				segments.append(part.uri_encode())
+			var url = RAW+sha+"/"+"/".join(segments)
+			if request(url,["--max-filesize",str(LIMIT),"--output",file],[])!=0:
+				return "دریافت فایل متوقف شد. دوباره تلاش کن."
 		if digest(FileAccess.get_file_as_bytes(file))!=entry.sha:
 			return "خطا در نوشتن فایل."
 	if not used.has("project.godot") or not used.has("main.tscn"):
@@ -101,15 +106,6 @@ func prepare(folder):
 		return "آزمون اجرای بازی ناموفق بود."
 	return [folder]
 
-# gh owns the OS credential store. Never read or persist a token in the game.
 func connection_state() -> String:
-	var messages := []
-	var status := OS.execute(gh, ["api","--hostname","github.com","--silent",API+"branches/"+BRANCH],messages,true)
-	if status == 0:
-		return "connected"
-	var error_text := "".join(messages)
-	if "HTTP 401" in error_text or "gh auth login" in error_text or "GH_TOKEN" in error_text:
-		return "login"
-	if "HTTP 404" in error_text:
-		return "denied"
-	return "offline"
+	var sha = str(api("commits/"+BRANCH).get("sha",""))
+	return "connected" if sha.length()==40 and sha.is_valid_hex_number(false) else "offline"

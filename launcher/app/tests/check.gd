@@ -4,7 +4,7 @@ func _initialize():
 
 func run():
 	var source = OS.get_environment("TEST_COPY")
-	var service = preload("res://updater.gd").new(OS.get_environment("GH_BIN"),OS.get_executable_path(),source+"-updated")
+	var service = preload("res://updater.gd").new(OS.get_executable_path(),source+"-updated")
 	if service.allowed("../a") or service.allowed("docs/a") or service.allowed("file.cmd"):
 		quit(1)
 		return

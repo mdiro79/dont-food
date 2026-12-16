@@ -11,10 +11,7 @@ fetch() {
   echo "$3  $tools/$1" | sha256sum -c -
 }
 fetch win.zip https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip 731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953
-fetch gh.zip https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_windows_amd64.zip c3614688f33174151507c695fecdcf6cb66455106a6c6bcd765d6b1ef71c2135
 unzip -p "$tools/win.zip" Godot_v4.7.2-stable_win64.exe > "$kit/tools/Godot.exe"
-unzip -p "$tools/gh.zip" bin/gh.exe > "$kit/tools/gh.exe"
-unzip -p "$tools/gh.zip" LICENSE > "$kit/tools/gh-license.txt"
 curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.7.2-stable/LICENSE.txt -o "$kit/tools/godot-license.txt"
 curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.7.2-stable/COPYRIGHT.txt -o "$kit/tools/godot-copyright.txt"
 cp launcher/font-license.txt "$kit/tools/"

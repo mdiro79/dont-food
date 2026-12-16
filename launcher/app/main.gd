@@ -10,7 +10,6 @@ var bundled: String
 var notice: Label
 var version: Label
 var buttons := []
-var login_pid := -1
 var auth_check := Thread.new()
 var connection := "checking"
 var game_pid := -1
@@ -59,9 +58,9 @@ func _ready():
 	if OS.has_feature("editor"):
 		folder = ProjectSettings.globalize_path("res://../../..").simplify_path().path_join("preview-kit")
 	var storage = ProjectSettings.globalize_path("user://builds")
-	updater = Updater.new(folder.path_join("tools/gh.exe"),folder.path_join("tools/Godot.exe"),storage)
-	if OS.has_feature("editor") and OS.has_environment("TEST_GH_BIN"):
-		updater.gh = OS.get_environment("TEST_GH_BIN")
+	updater = Updater.new(folder.path_join("tools/Godot.exe"),storage)
+	if OS.has_feature("editor") and OS.has_environment("TEST_CURL_BIN"):
+		updater.client = OS.get_environment("TEST_CURL_BIN")
 	var rev = FileAccess.get_file_as_string(folder.path_join("version.txt")).strip_edges()
 	bundled = folder.path_join("game").path_join(rev)
 	var config = ConfigFile.new()
@@ -86,7 +85,7 @@ func _ready():
 	caption("از پل عبور کن و سه فانوس را به ترتیب روشن کن.",382,353,538,17,"c2d5d9")
 	action("اجرای بازی",698,222,play,true)
 	action("به‌روزرسانی",465,217,update)
-	action("ورود به گیت‌هاب",235,214,login)
+	action("بررسی اتصال",235,214,check_session)
 	action("نسخهٔ قبلی",40,179,rollback)
 	notice = caption("برای اجرای نسخهٔ همراه به اینترنت نیاز نداری.",36,499,880,16,"ffd18a")
 	caption("WASD   Move      Shift   Run      Right mouse   Look      E   Ignite      R   Return",40,548,880,15,"b1c6d6",false)
@@ -102,22 +101,12 @@ func check_session():
 
 func refresh():
 	version.text = "WINDOWS   /   "+active.get_file().left(8)+"   /   GODOT 4.7.2"
-	var busy = worker.is_started() or login_pid>0 or game_pid>0
+	var busy = worker.is_started() or game_pid>0
 	for b in buttons:
 		b.disabled = busy
-	buttons[2].text = {"checking":"بررسی اتصال…","connected":"متصل به گیت‌هاب","login":"ورود به گیت‌هاب","offline":"بررسی دوباره","denied":"تغییر حساب"}[connection]
+	buttons[2].text = {"checking":"بررسی اتصال…","connected":"متصل به گیت‌هاب","offline":"بررسی دوباره"}[connection]
 	buttons[2].disabled = busy or connection in ["connected","checking"]
 	buttons[3].disabled = busy or previous=="" or not FileAccess.file_exists(previous.path_join("project.godot"))
-
-func login():
-	if connection == "offline":
-		check_session()
-		return
-	if connection not in ["login","denied"]:
-		return
-	login_pid = OS.create_process(updater.gh,["auth","login","--hostname","github.com","--git-protocol","https","--web"],true)
-	notice.text = "ورود را در پنجرهٔ گیت‌هاب کامل کن. سپس به‌روزرسانی را بزن." if login_pid>0 else "ابزار گیت‌هاب پیدا نشد."
-	refresh()
 
 func begin(mode,job):
 	operation = mode
@@ -149,18 +138,12 @@ func rollback():
 	select_build(previous)
 
 func _process(_delta):
-	if login_pid>0 and not OS.is_process_running(login_pid):
-		login_pid = -1
-		notice.text = "در حال بررسی دسترسی…"
-		check_session()
 	if auth_check.is_started() and not auth_check.is_alive():
 		connection = auth_check.wait_to_finish()
 		if not worker.is_started() and game_pid <= 0:
 			notice.text = {
 				"connected":"اتصال برقرار است. برای دریافت نسخهٔ جدید به‌روزرسانی را بزن.",
-				"login":"برای دریافت نسخه‌های جدید، یک بار وارد حساب گیت‌هاب شو.",
 				"offline":"اتصال بررسی نشد. بازی آفلاین در دسترس است.",
-				"denied":"حساب فعال به این مخزن دسترسی ندارد."
 			}[connection]
 		refresh()
 	if game_pid>0 and not OS.is_process_running(game_pid):

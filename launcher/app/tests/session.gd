@@ -13,8 +13,7 @@ func run():
 		quit(1)
 		return
 	if ui.connection=="connected":
-		ui.login()
-		if ui.login_pid>0 or not ui.buttons[2].disabled:
+		if not ui.buttons[2].disabled:
 			quit(2)
 			return
 	quit()
