@@ -100,3 +100,16 @@ func prepare(folder):
 	if code != 0 or "ERROR:" in "".join(log_lines):
 		return "آزمون اجرای بازی ناموفق بود."
 	return [folder]
+
+# gh owns the OS credential store. Never read or persist a token in the game.
+func connection_state() -> String:
+	var messages := []
+	var status := OS.execute(gh, ["api","--hostname","github.com","--silent",API+"branches/"+BRANCH],messages,true)
+	if status == 0:
+		return "connected"
+	var error_text := "".join(messages)
+	if "HTTP 401" in error_text or "gh auth login" in error_text:
+		return "login"
+	if "HTTP 404" in error_text:
+		return "denied"
+	return "offline"
