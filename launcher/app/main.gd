@@ -62,6 +62,8 @@ func _ready():
 	bundled = folder.path_join("game").path_join(rev)
 	var config = ConfigFile.new()
 	config.load(state_file)
+	if config.get_value("game","channel","") != "main":
+		config.clear()
 	active = config.get_value("game","active",bundled)
 	previous = config.get_value("game","previous","")
 	if not FileAccess.file_exists(active.path_join("project.godot")):
@@ -113,6 +115,7 @@ func update():
 
 func select_build(folder):
 	var config = ConfigFile.new()
+	config.set_value("game","channel","main")
 	config.set_value("game","active",folder)
 	config.set_value("game","previous",active)
 	if config.save(state_file)!=OK:

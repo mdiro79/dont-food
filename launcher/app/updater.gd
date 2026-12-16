@@ -1,7 +1,7 @@
 extends RefCounted
 
 const API = "repos/mdiro79/dont-food/"
-const BRANCH = "feature/first-playable"
+const BRANCH = "main"
 const LIMIT = 32 * 1024 * 1024
 var gh: String
 var engine: String

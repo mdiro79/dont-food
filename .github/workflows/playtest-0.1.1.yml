@@ -1,0 +1,47 @@
+name: Package Dont Food 0.1.1
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/playtest-0.1.1.yml]
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          cp .github/*.md /tmp/
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl -fsSL "$base"_linux.x86_64.zip -o /tmp/editor.zip
+          curl -fsSL "$base"_export_templates.tpz -o /tmp/t.zip
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  /tmp/editor.zip" | sha256sum -c
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  /tmp/t.zip" | sha256sum -c
+          unzip -q /tmp/editor.zip -d /tmp/
+          mv /tmp/Godot_v4.7.2-stable_linux.x86_64 /tmp/godot
+          export PATH="/tmp:$PATH"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          unzip -jq /tmp/t.zip templates/linux_release.x86_64 templates/windows_release_x86_64.exe -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          godot --headless --import
+          godot --headless -s tests/smoke.gd
+          godot --headless -s tests/larten.gd
+          for n in 30 60; do TEST_HZ=$n godot --headless --fixed-fps $n -s tests/route.gd; done
+          godot --headless --export-release Linux /tmp/Ember.x86_64
+          godot --headless --export-release 'Windows Desktop' /tmp/Ember.exe
+          bash launcher/package.sh
+          mv ../DontFood-Win64-${GITHUB_SHA:0:8}.zip /tmp/DontFood-Launcher-0.1.1-Win64.zip
+          cd /tmp
+          pwd
+          ./Ember.x86_64 --headless --quit-after 12
+          zip -q DontFood-Game-0.1.1-Win64.zip Ember.exe Ember.pck
+          zip -q DontFood-Game-0.1.1-Linux64.zip Ember.x86_64
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp
+          pwd
+          for part in game launcher; do
+            sha256sum DontFood-${part^}-*.zip > "$part-SHA256SUMS.txt"
+            gh release create "$part-v0.1.1" -R mdiro79/dont-food --target "$GITHUB_SHA" --prerelease --title "Dont Food · ${part^} 0.1.1" --notes-file "$part.md" DontFood-${part^}-*.zip "$part-SHA256SUMS.txt"
+          done

@@ -1,32 +1,52 @@
 extends Node3D
-var forms = preload("res://world/forms.gd").new()
-var limbs := []
+
+# The source is in a T pose, facing +Z. Apply joint deltas in rest-space axes.
+@onready var rig: Skeleton3D = $Larten/Biped/Skeleton3D
+var joints := {}
 var phase := 0.0
-var amount := 0.0
+var blend := 0.0
+var clock := 0.0
 
 func _ready():
-	forms.form(self,Vector3(0,0.017,0),Vector3(1.0,0.012,0.65),"513846",10)
-	for side in [-1,1]:
-		for leg in [true,false]:
-			var pivot = Node3D.new()
-			add_child(pivot)
-			pivot.position = Vector3(side*(0.12 if leg else 0.29),0.68 if leg else 1.12,0)
-			limbs.append(pivot)
-			forms.form(pivot,Vector3(0,-0.23,0),Vector3(0.18,0.49,0.2),"59374a" if leg else "327b79",7)
-			forms.form(pivot,Vector3(0,-0.53 if leg else -0.44,-0.04),Vector3(0.2,0.3 if leg else 0.17,0.3 if leg else 0.18),"322036",7)
-	forms.form(self,Vector3(0,0.91,0),Vector3(0.80,0.56,0.60),"226775",8,0.72)
-	forms.form(self,Vector3(0,1.15,0),Vector3(0.74,0.18,0.62),"ed9848",9)
-	forms.form(self,Vector3(0,1.43,0),Vector3(0.65,0.58,0.6),"174052",9,0.84)
-	forms.form(self,Vector3(0,1.78,0),Vector3(0.56,0.24,0.51),"286578",9,0.25)
-	forms.form(self,Vector3(0,1.42,-0.26),Vector3(0.4,0.35,0.1),"241729")
-	for side in [-1,1]:
-		forms.form(self,Vector3(side*0.085,1.44,-0.32),Vector3(0.04,0.08,0.03),"ffdf85")
-	forms.form(self,Vector3(0,0.93,0.26),Vector3(0.44,0.34,0.2),"87432e")
-	forms.form(self,Vector3(0,1.01,0.28),Vector3(0.46,0.17,0.22),"c6723a")
-	forms.form(self,Vector3(0,0.94,0.4),Vector3(0.09,0.1,0.03),"ffce61")
+	for i in rig.get_bone_count():
+		var axes = rig.get_bone_global_rest(i).basis.get_rotation_quaternion()
+		joints[rig.get_bone_name(i)] = [i, rig.get_bone_rest(i).basis.get_rotation_quaternion()*axes.inverse(), axes]
+	var model = rig.get_node("Face")
+	for i in model.mesh.get_surface_count():
+		var material = model.mesh.surface_get_material(i).duplicate()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		model.set_surface_override_material(i,material)
+	preload("res://world/forms.gd").new().form(self,Vector3(0,0.015,0),Vector3(0.82,0.01,0.52),"513846",12)
+	step(0.0,0.0)
 
-func step(distance,delta):
-	phase += distance*TAU/1.65
-	amount = move_toward(amount,1 if distance>0.001 else 0,delta*9)
-	for i in 4:
-		limbs[i].rotation.x = sin(phase)*0.58*amount*(1 if i in [0,3] else -1)
+func turn(bone: String, delta_rotation: Quaternion):
+	var joint = joints[bone]
+	rig.set_bone_pose_rotation(joint[0],joint[1]*delta_rotation*joint[2])
+
+func step(distance: float, delta: float):
+	clock += delta
+	var speed := distance/maxf(delta,0.00001)
+	var run := clampf((speed-3.4)/2.6,0,1)
+	var stride := lerpf(1.76,2.4,run)
+	phase = fposmod(phase+distance/stride,1.0)
+	blend = move_toward(blend,clampf(speed/1.5,0,1),delta*9)
+	var sway := sin(phase*TAU)*blend
+	var dip := blend*(0.085+run*0.07+0.026*cos(phase*TAU*2))
+	$Larten.position.y = -dip
+	turn("Chest",Quaternion(Vector3.UP,sway*0.11)*Quaternion(Vector3.RIGHT,0.018*sin(clock*2.5)+run*0.12))
+	turn("Head",Quaternion(Vector3.UP,-sway*0.08))
+	for sign_x in [-1,1]:
+		var suffix := ".L" if sign_x==1 else ".R"
+		var t := fposmod(phase+(0.5 if sign_x<0 else 0.0),1.0)
+		var stance := lerpf(0.5,0.36,run)
+		var swing := maxf((t-stance)/(1.0-stance),0)
+		var z := (stance*0.5-t if t<stance else stance*(smoothstep(0.0,1.0,swing)-0.5))*stride*blend
+		var height := 0.8349-dip-sin(swing*PI)*blend*(0.14+run*0.09)
+		var bend := acos(clampf(Vector2(z,height).length()/0.8349,0,1))
+		var thigh := -atan2(z,height)-bend
+		turn("Thigh"+suffix,Quaternion(Vector3.RIGHT,thigh))
+		turn("Shin"+suffix,Quaternion(Vector3.RIGHT,2*bend))
+		turn("Foot"+suffix,Quaternion(Vector3.RIGHT,-thigh-2*bend))
+		var arm_swing := cos(t*TAU)*blend*(0.52+run*0.23)
+		turn("Arm"+suffix,Quaternion(Vector3.RIGHT,arm_swing+0.1)*Quaternion(Vector3.BACK,-sign_x*1.40))
+		turn("Forearm"+suffix,Quaternion(Vector3.RIGHT,-0.23-0.65*run))

@@ -2,16 +2,19 @@
 [ext_resource type="PackedScene" path="res://actors/camera_rig.tscn" id="1"]
 [ext_resource type="Script" path="res://actors/motor.gd" id="2"]
 [ext_resource type="Script" path="res://actors/avatar.gd" id="3"]
+[ext_resource type="PackedScene" path="res://actors/larten.glb" id="4"]
 [sub_resource type="CapsuleShape3D" id="capsule"]
-height=1.65
+height=1.96
 radius=0.32
 [node name="Player" type="CharacterBody3D"]
 collision_layer=2
 floor_snap_length=0.32
 script=ExtResource("2")
 [node name="Collider" type="CollisionShape3D" parent="."]
-position=Vector3(0,0.825,0)
+position=Vector3(0,0.98,0)
 shape=SubResource("capsule")
 [node name="Body" type="Node3D" parent="."]
 script=ExtResource("3")
+[node name="Larten" parent="Body" instance=ExtResource("4")]
+rotation=Vector3(0,3.14159265,0)
 [node name="Rig" parent="." instance=ExtResource("1")]
