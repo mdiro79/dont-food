@@ -1,0 +1,15 @@
+[gd_scene format=3]
+[sub_resource type="SphereShape3D" id="s"]
+radius=0.17
+[node name="Rig" type="Node3D"]
+position=Vector3(0,1.55,0)
+[node name="Arm" type="SpringArm3D" parent="."]
+rotation=Vector3(-0.119,0,0)
+shape=SubResource("s")
+spring_length=4.5
+collision_mask=1
+margin=0.08
+[node name="Camera3D" type="Camera3D" parent="Arm"]
+near=0.06
+fov=56.0
+current=true
