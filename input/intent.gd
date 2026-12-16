@@ -4,6 +4,7 @@ var move := Vector2.ZERO
 var touch_move := Vector2.ZERO
 var sprint := false
 var interact := false
+var jump := false
 var stick := -1
 var look := -1
 var origin := Vector2.ZERO
@@ -15,7 +16,9 @@ func sample():
 func touch(event, size: Vector2) -> Vector2:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if event.position.x < size.x * 0.45 and stick == -1:
+			if event.position.distance_to(size - Vector2(220,90)) < 54:
+				jump = true
+			elif event.position.x < size.x * 0.45 and stick == -1:
 				stick = event.index
 				origin = event.position
 			elif event.position.distance_to(size - Vector2(90,90)) < 66:

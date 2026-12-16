@@ -6,6 +6,10 @@ from collections import Counter
 objects = bpy.data.objects
 rig = objects['Biped']
 rig.data.pose_position = 'REST'
+import sys
+sys.path.insert(0,os.path.dirname(__file__))
+from boots import fit_boots
+fit_boots(rig)
 bpy.context.view_layer.update()
 print(Counter((o.parent_type,o.parent_bone) for o in objects if o.type=='CURVE'))
 # Turn ink curves into weighted geometry before glTF export.

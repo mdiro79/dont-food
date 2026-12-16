@@ -22,7 +22,7 @@ func run():
 			distance += speed/60.0
 			var foot = rig.get_bone_global_pose(rig.find_bone("Foot.L")).origin
 			var z = distance + foot.z
-			var contact = body.blend == 1 and body.phase < (0.36 if speed>5 else 0.5)
+			var contact = body.blend == 1 and body.phase < (0.36 if speed>5 else 0.5) and (speed<5 or body.running==1)
 			if contact and planted:
 				drift = maxf(drift,absf(z-last_z))
 			last_z = z
