@@ -37,7 +37,7 @@ func _physics_process(delta):
 	if position.y < -3 or Input.is_action_just_pressed("reset"):
 		respawn()
 	intent.sample()
-	var v = $Rig.basis * Vector3(intent.move.x,0,intent.move.y) * (6.0 if intent.sprint and can_run else 3.4)
+	var v = $Rig.basis * Vector3(intent.move.x,0,intent.move.y) * (4.2 if intent.sprint and can_run else 1.7)
 	velocity.x = v.x
 	velocity.z = v.z
 	var grounded = is_on_floor()

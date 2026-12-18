@@ -33,8 +33,8 @@ func turn(bone: String, delta_rotation: Quaternion):
 func step(distance: float, delta: float, flying := false, vertical := 0.0):
 	clock += delta
 	var speed := distance/maxf(delta,0.00001)
-	running = move_toward(running,smoothstep(3.4,5.9,speed),delta*6.5)
-	var stride := lerpf(1.76,2.4,running)
+	running = move_toward(running,smoothstep(1.7,4.15,speed),delta*3.5)
+	var stride := lerpf(1.70,2.52,running)
 	if not flying:
 		phase = fposmod(phase+distance/stride,1.0)
 	if was_in_air and not flying:
@@ -47,22 +47,34 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 	var swing := cos(phase*TAU)*gait
 	var compression := sin(landing*PI)*0.13
 	var breathing := sin(clock*2.35)
-	var dip := gait*(0.092+0.052*running+0.041*cos(phase*TAU*2.0))
+	# Keep the supporting leg long at heel strike, then load the knee in the run.
+	var support := fposmod(phase,0.5)
+	var stance := lerpf(0.5,0.36,running)
+	var offset := (stance*0.5-minf(support,stance))*stride
+	var extension := 0.8349-sqrt(0.8349*0.8349-offset*offset)
+	var load_knee := sin(PI*minf(support/stance,1.0))
+	var flight := sin(PI*clampf((support-stance)/maxf(0.001,0.5-stance),0,1))
+	var dip := gait*(extension+0.005+load_knee*(0.028+0.122*running)-flight*running*0.105)
 	$Larten.position.y = -dip-compression
-	var lean := 0.018*breathing+gait*(0.035+0.25*running)+compression*1.6+0.18*airborne
-	var twist := swing*(0.10+0.13*running)
+	var lean := 0.018*breathing+gait*(0.012+0.225*running)+compression*1.6+0.18*airborne
+	var twist := swing*(0.065+0.11*running)
 	turn("Spine",Quaternion(Vector3.UP,twist*0.4)*Quaternion(Vector3.RIGHT,lean*0.45))
 	turn("Chest",Quaternion(Vector3.UP,twist*0.6)*Quaternion(Vector3.RIGHT,lean*0.55)*Quaternion(Vector3.BACK,-0.035*swing))
 	turn("Head",Quaternion(Vector3.UP,-twist*0.88)*Quaternion(Vector3.RIGHT,-lean*0.78-0.045))
 	for side in [-1,1]:
 		var suffix := ".L" if side==1 else ".R"
 		var t := fposmod(phase+(0.5 if side<0 else 0.0),1.0)
-		var stance := lerpf(0.5,0.36,running)
 		var u := clampf((t-stance)/(1.0-stance),0,1)
 		var arc := sin(u*PI)
 		var reach := stance*stride
 		var z := (stance*0.5-t)*stride if t<stance else reach*(smoothstep(0.0,1.0,u)-0.5)
-		var lift := arc*(0.125+running*0.24)*(1+0.3*cos(PI*u))
+		# Carry the heel behind the hip before swinging the shin through.
+		z -= arc*cos(u*PI)*(0.08+0.16*running)
+		var lift := arc*(0.09+running*0.245)*(1+0.58*cos(PI*u))
+		lift *= lerpf(1.0, smoothstep(0.10,0.36,u), running)
+		var heel := smoothstep(0.83,1.0,u) if t>=stance else 1.0-smoothstep(0.0,0.10,t)
+		var push := smoothstep(0.65*stance,stance,t)*(1.0-smoothstep(0.0,0.42,u))
+		lift += push*(0.05+0.015*running)+heel*0.014
 		var height := 0.8349-dip-lift*blend-compression
 		var tuck := 1.0-smoothstep(0.0,7.0,-vertical)
 		height = lerpf(height,0.72-(0.30 if side>0 else 0.14)*tuck,airborne)
@@ -71,11 +83,11 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 		var thigh := -atan2(z,height)-bend
 		turn("Thigh"+suffix,Quaternion(Vector3.RIGHT,thigh))
 		turn("Shin"+suffix,Quaternion(Vector3.RIGHT,2*bend))
-		var toe := gait*arc*(0.25+0.5*running)*cos(u*PI)+0.26*airborne
+		var toe := gait*(push*(0.36+0.29*running)-heel*0.21+arc*(0.32+0.77*running)*(1-u))+0.26*airborne
 		turn("Foot"+suffix,Quaternion(Vector3.RIGHT,-thigh-2*bend+toe))
 		turn("Toe"+suffix,Quaternion(Vector3.RIGHT,-toe*0.28))
 		var drive := cos(t*TAU-0.21)*gait
-		var arm: float = drive*(0.41+0.37*running)+0.10+0.18*running+side*0.59*airborne
-		turn("Arm"+suffix,Quaternion(Vector3.RIGHT,arm)*Quaternion(Vector3.BACK,-side*(1.405-0.44*airborne)))
-		turn("Forearm"+suffix,Quaternion(Vector3.UP*side,-0.23-0.88*running-0.33*airborne+0.10*drive))
+		var arm: float = drive*(0.24+0.48*running)+0.09+0.27*running+side*0.59*airborne
+		turn("Arm"+suffix,Quaternion(Vector3.RIGHT,arm)*Quaternion(Vector3.BACK,-side*(1.405-0.12*running-0.44*airborne)))
+		turn("Forearm"+suffix,Quaternion(Vector3.UP*side,-0.19-1.29*running-0.33*airborne+0.10*drive))
 		turn("Hand"+suffix,Quaternion(Vector3.UP*side,0.10*drive))
