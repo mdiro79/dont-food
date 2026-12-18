@@ -222,7 +222,7 @@ func _ready():
 	add_child(we)
 	we.environment=env
 	$Player/Rig.position.y=1.02
-	$Player/Body.shadow.scale=Vector3(.78,1,.69)
+	$Player/Body.shadow.scale*=Vector3(.78,1,.69)
 	$Player/Body.shadow.position.y=.021
 	$Player/Rig/Arm.spring_length=3.34
 	$Player/Rig/Arm.rotation.x=-.06
