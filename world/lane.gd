@@ -315,22 +315,36 @@ func _unhandled_key_input(event):
 		get_tree().change_scene_to_file("res://main.tscn")
 
 # The collision plane spans the joints. The raised faces stay within 4 mm of it.
-const COURSE = [.22,.23,.20,.21,.286,.134]
+# Measurements from one 1024 x 576 repeat of the supplied top view.
+const COURSE = [98,101,92,95,130,60]
+const WIDTHS = [
+	[160,168,173,165,161,197],
+	[174,192,157,155,192,154],
+	[106,116,146,134,124,101,143,154],
+	[211,152,146,211,150,154],
+	[192,187,133,185,146,181],
+	[96,102,124,104,161,110,151,74,102]
+]
 const STONES = ["bcac92","a39f96","9c9285","a7a5a1","b3a087","918e89","afa696"]
 
 func road():
-	var z=17.0
-	for row in 252:
-		var h=minf(COURSE[row%6],z+37)
+	var z=-37.0
+	for row in 260:
+		var course=row%6
+		var h=minf(COURSE[course]*.0022,17-z)
 		if h<.01: break
 		var x=-2.785
+		var widths=WIDTHS[course]
+		var index=rng.randi()%widths.size()
 		while x<2.78:
-			var width=rng.randf_range(1.18,1.93)*h
-			if row%6==4: width=rng.randf_range(.29,.48)
+			var width=widths[index]*.0022
+			if x == -2.785:
+				width=.18+.2*fposmod(row*.618034,1.0)
 			if 2.785-x-width<.16: width=2.785-x
-			sett(Vector3(x+width*.5,0,z-h*.5),width,h)
+			sett(Vector3(x+width*.5,0,z+h*.5),width,h)
 			x+=width
-		z-=h
+			index=(index+1)%widths.size()
+		z+=h
 	finish=0
 
 func sett(p,w,h):
@@ -339,18 +353,21 @@ func sett(p,w,h):
 	var a=w*.5-.008
 	var b=h*.5-.008
 	var bottom=[]
+	var shoulder=[]
 	var rim=[]
 	var level=rng.randf_range(-.001,.003)
 	for corner in [Vector3(-1,0,-1),Vector3(-1,0,1),Vector3(1,0,1),Vector3(1,0,-1)]:
-		var chop=rng.randf_range(.012,.036)
-		var inset=rng.randf_range(.006,.013)
+		var chop=minf(b*.56,rng.randf_range(.012,.039))
+		var inset=rng.randf_range(.007,.018)
 		for j in 2:
 			var along_x=(j==0)==(corner.x==corner.z)
 			var q=Vector3(a-(chop if along_x else 0.),0,b-(0. if along_x else chop))*corner
-			bottom.append(p+q-Vector3.UP*.016)
+			q+=Vector3(sin(53*q.z+p.x*31),0,cos(81*q.x+p.z*22))*.004
+			bottom.append(p+q-Vector3.UP*.019)
+			shoulder.append(p+q+Vector3.UP*(level-.008))
 			rim.append(p+q-corner*inset+Vector3.UP*(level+rng.randf_range(-.001,.001)))
 	var start=vertices
-	var tint=shade(p,Vector3.UP,color)*Color(1.13,1.05,.92)
+	var tint=shade(p,Vector3.UP,color).lerp(color*.75,.34)*Color(1.23,1.19,1.03)
 	for q in rim:
 		st.set_color(tint)
 		st.set_uv(Vector2((q.x-p.x)/w+.5,(q.z-p.z)/h+.5))
@@ -362,4 +379,6 @@ func sett(p,w,h):
 			st.add_index(start+j)
 	finish=5
 	for i in 8:
-		face(bottom[i-1],bottom[i],rim[i],rim[i-1],color*.95)
+		face(bottom[i-1],bottom[i],shoulder[i],shoulder[i-1],color*.68)
+		var sun=(rim[i]-rim[i-1]).normalized().dot(Vector3(-.65,0,.75))
+		face(shoulder[i-1],shoulder[i],rim[i],rim[i-1],color*(1.16+.42*sun))
