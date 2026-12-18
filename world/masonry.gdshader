@@ -11,5 +11,9 @@ void fragment(){
 	float blot=texture(grain,uv*.45).r;
 	float brush=texture(grain,uv*vec2(1.7,3.)).r;
 	float fleck=texture(grain,uv*5.).r;
-	ALBEDO=COLOR.rgb*(.68+.36*blot+.22*brush+.08*fleck);
+	vec2 e=abs(UV-.5)*2.;
+	float edge=pow(pow(e.x,6.)+pow(e.y,6.),.16667)+(brush-.5)*.11;
+	float wear=smoothstep(.81,.96,edge);
+	float lip=1.+wear*(.12+.32*(UV.y-UV.x))-.47*smoothstep(.94,1.03,edge);
+	ALBEDO=COLOR.rgb*lip*(.76+.29*blot+.14*brush+.05*fleck);
 }
