@@ -5,6 +5,7 @@ var intent = preload("res://input/intent.gd").new()
 
 var jump_buffer := 0.0
 var grace := 0.0
+@export var weighted_motion := false
 var can_run := true
 var can_jump := true
 signal jumped
@@ -38,6 +39,10 @@ func _physics_process(delta):
 		respawn()
 	intent.sample()
 	var v = $Rig.basis * Vector3(intent.move.x,0,intent.move.y) * (4.2 if intent.sprint and can_run else 1.7)
+	var desired=v
+	if weighted_motion:
+		var accel = (19.0 if v.is_zero_approx() else 12.0) if is_on_floor() else 3.2
+		v = Vector3(velocity.x,0,velocity.z).move_toward(v,accel*delta)
 	velocity.x = v.x
 	velocity.z = v.z
 	var grounded = is_on_floor()
@@ -54,6 +59,16 @@ func _physics_process(delta):
 	else:
 		velocity.y -= (23.0 if velocity.y<0 else 20.0)*delta
 	move_and_slide()
+	# Probe a small contact band so one separated frame does not cancel the push.
+	if weighted_motion and not desired.is_zero_approx():
+		var contact=KinematicCollision3D.new()
+		if test_move(global_transform,desired.normalized()*.07,contact):
+			var body=contact.get_collider()
+			var normal=contact.get_normal()
+			if body is RigidBody3D and abs(normal.y)<.45:
+				var push=Vector3(-normal.x,0,-normal.z).normalized()
+				var closing=clampf((desired-body.linear_velocity).dot(push),0,1.8)
+				body.apply_central_impulse(push*closing*52*delta)
 	var motion = get_position_delta()
 	motion.y = 0
 	if motion.length_squared() > 0.000001:

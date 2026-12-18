@@ -16,4 +16,10 @@ void fragment(){
 	float wear=smoothstep(.81,.96,edge);
 	float lip=1.+wear*(.12+.32*(UV.y-UV.x))-.47*smoothstep(.94,1.03,edge);
 	ALBEDO=COLOR.rgb*lip*(.76+.29*blot+.14*brush+.05*fleck);
+	if(UV2.x>2.5){ ALBEDO=COLOR.rgb*(.82+.45*(1.-edge)); }
+	else if(UV2.x>1.5){ ALBEDO=COLOR.rgb*(.77+.65*wear)+vec3(.11,.095,.075)*wear; }
+	else if(UV2.x>.5){
+		float ring=texture(grain,pos.zy*vec2(4.,.23)+.032*blot).r;
+		ALBEDO=COLOR.rgb*lip*(.5+.64*ring+.15*sin(pos.z*163.+ring*6.));
+	}
 }

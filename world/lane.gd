@@ -14,14 +14,16 @@ func shade(p, n, base):
 	for l in lamps:
 		var d = l-p
 		if l==lamps[0] and n.y>.7 and p.y<.25:
-			d.x-=1.65
+			d.x-=2.38
 			d.z+=.88
-			d.y*=.82
+			d.y*=.74
 		var r = d.length_squared()
 		if r<32:
 			c += base*Color(1,.62,.27)*(.25+.75*maxf(0,n.dot(d.normalized())))*6.7/(1+r)*pow(1-r/32,2)
 	c.a=1
 	return c
+
+var finish=0.0
 
 func face(a,b,c,d,col,lit=true):
 	var n=(b-a).cross(c-a).normalized()
@@ -30,6 +32,7 @@ func face(a,b,c,d,col,lit=true):
 	for p in [a,b,c,d]:
 		var corner=vertices-start
 		st.set_uv(Vector2(1 if corner in [1,2] else 0,1 if corner>=2 else 0) if bevel else Vector2(.5,.5))
+		st.set_uv2(Vector2(finish if lit else 3.0,0))
 		st.set_color(shade(p,n,col) if lit else col)
 		st.add_vertex(p)
 		vertices+=1
@@ -46,12 +49,13 @@ func box(p,s,color,angle=0.0,axis=Vector3.RIGHT,lit=true):
 	for q in [[0,2,3,1],[4,5,7,6],[1,3,7,5],[0,4,6,2],[2,6,7,3],[0,1,5,4]]:
 		face(pts[q[0]],pts[q[1]],pts[q[2]],pts[q[3]],col,lit)
 
-func barrier(p,s):
+func barrier(p,s,tilt=0.0):
 	var cs=CollisionShape3D.new()
 	cs.shape=BoxShape3D.new()
 	cs.shape.size=s
 	add_child(cs)
 	cs.position=p
+	cs.rotation.z=tilt
 
 func paving(x,y,z,w,h):
 	var p=Vector3(x,y,z)
@@ -67,14 +71,28 @@ func paving(x,y,z,w,h):
 		face(p+edge[i-1],p+edge[i],top[i],top[i-1],col*.94)
 
 func arch(p,r,side):
-	for i in 13:
-		var a=(i+.5)*PI/13
-		var offset=Vector3(0,sin(a),cos(a))*r
-		var size=Vector3(.28,.24,r*.238)
-		if side==0:
-			offset=Vector3(offset.z,offset.y,0)
-			size=Vector3(size.z,size.y,.45)
-		box(p+offset,size,"a19381" if i==6 else TRIM,-a if side else a,Vector3.RIGHT if side else Vector3.BACK)
+	var horizontal=Vector3.BACK if side else Vector3.RIGHT
+	var depth=Vector3.RIGHT*.16 if side else Vector3.BACK*.23
+	for i in 15:
+		var u=horizontal.rotated(horizontal.cross(Vector3.UP),PI*(i+.012)/15)
+		var v=horizontal.rotated(horizontal.cross(Vector3.UP),PI*(i+.988)/15)
+		var outer=r+(.21 if i==7 else .136)
+		var ring=[u*(r-.12),u*outer,v*outer,v*(r-.12)]
+		var color=Color("ad997e" if i==7 else "827569")*(.91+.1*sin(i*7.))
+		for sign in [-1,1]:
+			var q=p+depth*sign
+			face(q+ring[0],q+ring[1],q+ring[2],q+ring[3],color)
+		for k in 4:
+			var a=p+ring[k-1]
+			var b=p+ring[k]
+			face(a-depth,a+depth,b+depth,b-depth,color*.8)
+
+func taper(p,lo,hi,h,color,glass=false):
+	for i in 4:
+		var a=Vector3(1,0,1).rotated(Vector3.UP,i*PI/2)
+		var b=a.rotated(Vector3.UP,PI/2)
+		var top=p+Vector3.UP*h
+		face(p+a*lo,p+b*lo,top+b*hi,top+a*hi,Color(color),not glass)
 
 func facade(side,z,h):
 	var x=side*5.0
@@ -97,9 +115,11 @@ func facade(side,z,h):
 		var t=z+k*1.46
 		box(Vector3(f,1.24,t),Vector3(.1,2.52,1.54),DARK)
 		var barred=k==1 and int(z)%12!=2
+		finish=2 if barred else 1
 		for j in range(-4,5):
 			var height=2.46+sqrt(.59-pow(j*.17,2))
 			box(Vector3(f-side*.06,height*.5,t+j*.17),Vector3(.07,height,.04 if barred else .159),Color("593934")*rng.randf_range(.65,1.05))
+		finish=0
 		if barred:
 			box(Vector3(f,1,t),Vector3(.32,1.98,1.55),TRIM)
 		else:
@@ -141,14 +161,18 @@ func lantern(p,halo):
 		for i in 4:
 			var w=.42-.067*i
 			box(p-Vector3.UP*(2.72-.11*i),Vector3(w,.125,w),IRON)
-	box(p,Vector3(.285,.46,.285),"fff3b1",0,Vector3.UP,false)
+	taper(p-Vector3.UP*.22,.104,.177,.44,"ffda86",true)
+	finish=2
 	for a in [-1,1]:
 		for b in [-1,1]:
-			box(p+Vector3(.15*a,0,.15*b),Vector3(.029,.51,.029),IRON)
-	for i in 5:
-		var w=.49-.086*i
-		box(p+Vector3.UP*(.25+i*.065),Vector3(w,.07,w),IRON)
-	box(p-Vector3.UP*.26,Vector3(.39,.085,.39),IRON)
+			var axis=Vector3(b,0,-a).normalized()
+			box(p+Vector3(.143*a,0,.143*b),Vector3(.029,.47,.029),IRON,.23,axis)
+	box(p+Vector3.UP*.238,Vector3(.445,.055,.445),IRON)
+	taper(p+Vector3.UP*.26,.222,.036,.19,IRON)
+	box(p+Vector3.UP*.497,Vector3(.055,.105,.055),IRON)
+	box(p-Vector3.UP*.24,Vector3(.27,.055,.27),IRON)
+	taper(p-Vector3.UP*.35,.035,.134,.09,IRON)
+	finish=0
 	var s=Sprite3D.new()
 	add_child(s)
 	s.position=p+Vector3(.18 if p.x<0 else -.18,0,.2)
@@ -189,7 +213,9 @@ func _ready():
 		for i in 9:
 			facade(side,14-i*6,rng.randi_range(7,12))
 		barrier(Vector3(side*5,5,-10),Vector3(1.3,10,54))
-		barrier(Vector3(side*3.7,.04,-10),Vector3(1.8,.08,54))
+		# Sloped collision strip bridges the curb without catching the capsule.
+		barrier(Vector3(side*3.82,.042,-10),Vector3(1.78,.084,54))
+		barrier(Vector3(side*2.8,-.012,-10),Vector3(.32,.102,54),side*.29)
 		for i in 108:
 			for j in 2:
 				paving(side*(3.25+j*.91),.067,16.75-i*.5,.91,.5)
@@ -233,6 +259,11 @@ func _ready():
 			box(Vector3(-3.8,.24,z+b*.63),Vector3(.48,.44,.08),IRON)
 			box(Vector3(-4.04,.52,z+b*.63),Vector3(.09,.89,.075),IRON)
 		barrier(Vector3(-3.84,.44,z),Vector3(.58,.88,1.66))
+	for point in [Vector3(-3.28,.55,4.7),Vector3(2.33,.47,.8),Vector3(2.4,.47,-.07),Vector3(-3.63,.55,-6.7)]:
+		var barrel=preload("res://world/cask.gd").new()
+		barrel.position=point
+		add_child(barrel)
+		barrel.add_to_group("casks")
 	var key=DirectionalLight3D.new()
 	add_child(key)
 	key.rotation=Vector3(-.72,.87,0)
