@@ -221,10 +221,6 @@ func _ready():
 				paving(side*(3.25+j*.91),.067,16.75-i*.5,.91,.5)
 			box(Vector3(side*2.83,.038,16.75-i*.5),Vector3(.17,.135,.49),TRIM)
 	barrier(Vector3(0,-.5,-10),Vector3(10,1,54))
-	finish=6
-	for i in 54:
-		for j in 6:
-			box(Vector3(j-2.5,-.069,16.5-i),Vector3(1,.1,1),"675445")
 	road()
 	for z in [-28,15]:
 		barrier(Vector3(0,3,z),Vector3(10,8,.5))
@@ -314,71 +310,31 @@ func _unhandled_key_input(event):
 	if event.is_pressed() and event.keycode==KEY_F2:
 		get_tree().change_scene_to_file("res://main.tscn")
 
-# The collision plane spans the joints. The raised faces stay within 4 mm of it.
-# Measurements from one 1024 x 576 repeat of the supplied top view.
-const COURSE = [98,101,92,95,130,60]
-const WIDTHS = [
-	[160,168,173,165,161,197],
-	[174,192,157,155,192,154],
-	[106,116,146,134,124,101,143,154],
-	[211,152,146,211,150,154],
-	[192,187,133,185,146,181],
-	[96,102,124,104,161,110,151,74,102]
-]
-const STONES = ["bcac92","a39f96","9c9285","a7a5a1","b3a087","918e89","afa696"]
+# The photo spans two repeats on each axis. A single UV field crosses
+# strip boundaries, so neither the colour nor the relief restarts there.
+const ROAD_REPEAT = Vector2(4.5056, 2.5344)
+const ROAD_CENTER = Vector2(0, 9.4)
 
 func road():
-	var z=-37.0
-	for row in 260:
-		var course=row%6
-		var h=minf(COURSE[course]*.0022,17-z)
-		if h<.01: break
-		var x=-2.785
-		var widths=WIDTHS[course]
-		var index=rng.randi()%widths.size()
-		while x<2.78:
-			var width=widths[index]*.0022
-			if x == -2.785:
-				width=.18+.2*fposmod(row*.618034,1.0)
-			if 2.785-x-width<.16: width=2.785-x
-			sett(Vector3(x+width*.5,0,z+h*.5),width,h)
-			x+=width
-			index=(index+1)%widths.size()
-		z+=h
-	finish=0
-
-func sett(p,w,h):
-	var color=Color(STONES[rng.randi()%STONES.size()])*rng.randf_range(.94,1.12)
-	var seed_value=rng.randf()
-	var a=w*.5-.008
-	var b=h*.5-.008
-	var bottom=[]
-	var shoulder=[]
-	var rim=[]
-	var level=rng.randf_range(-.001,.003)
-	for corner in [Vector3(-1,0,-1),Vector3(-1,0,1),Vector3(1,0,1),Vector3(1,0,-1)]:
-		var chop=minf(b*.56,rng.randf_range(.012,.039))
-		var inset=rng.randf_range(.007,.018)
-		for j in 2:
-			var along_x=(j==0)==(corner.x==corner.z)
-			var q=Vector3(a-(chop if along_x else 0.),0,b-(0. if along_x else chop))*corner
-			q+=Vector3(sin(53*q.z+p.x*31),0,cos(81*q.x+p.z*22))*.004
-			bottom.append(p+q-Vector3.UP*.019)
-			shoulder.append(p+q+Vector3.UP*(level-.008))
-			rim.append(p+q-corner*inset+Vector3.UP*(level+rng.randf_range(-.001,.001)))
-	var start=vertices
-	var tint=shade(p,Vector3.UP,color).lerp(color*.75,.34)*Color(1.23,1.19,1.03)
-	for q in rim:
-		st.set_color(tint)
-		st.set_uv(Vector2((q.x-p.x)/w+.5,(q.z-p.z)/h+.5))
-		st.set_uv2(Vector2(4,seed_value))
-		st.add_vertex(q)
-		vertices+=1
-	for i in range(1,7):
-		for j in [0,i,i+1]:
-			st.add_index(start+j)
-	finish=5
-	for i in 8:
-		face(bottom[i-1],bottom[i],shoulder[i],shoulder[i-1],color*.68)
-		var sun=(rim[i]-rim[i-1]).normalized().dot(Vector3(-.65,0,.75))
-		face(shoulder[i-1],shoulder[i],rim[i],rim[i-1],color*(1.16+.42*sun))
+	var road_surface = Node3D.new()
+	road_surface.name = "Paving"
+	add_child(road_surface)
+	var material = ShaderMaterial.new()
+	material.shader = preload("res://world/setts.gdshader")
+	material.set_shader_parameter("cobbles", preload("res://world/setts.jpg"))
+	material.set_shader_parameter("span", ROAD_REPEAT)
+	material.set_shader_parameter("origin", ROAD_CENTER)
+	material.set_shader_parameter("lamps", PackedVector3Array(lamps))
+	# Reuse one mesh and cull the strips behind the camera. The smooth
+	# physics plane stays at boot height rather than tracking each groove.
+	var strip = PlaneMesh.new()
+	strip.size = Vector2(5.6, 3.0)
+	strip.subdivide_width = 447
+	strip.subdivide_depth = 239
+	strip.material = material
+	for i in 18:
+		var piece = MeshInstance3D.new()
+		piece.mesh = strip
+		piece.position.z = -35.5 + 3.0*i
+		piece.extra_cull_margin = .03
+		road_surface.add_child(piece)
