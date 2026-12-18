@@ -9,7 +9,7 @@ func run():
 	player.set_physics_process(false)
 	var body = player.get_node("Body")
 	var rig = body.rig
-	if rig.get_bone_count() != 22 or rig.find_bone("Foot.L") < 0:
+	if rig.get_bone_count() != 24 or rig.find_bone("Foot.L") < 0:
 		quit(1)
 		return
 	for speed in [1.7,4.2]:

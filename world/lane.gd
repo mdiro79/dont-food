@@ -273,7 +273,14 @@ func _ready():
 	add_child(key)
 	key.rotation=Vector3(-.72,.87,0)
 	key.light_color=Color("ffcc98")
-	key.light_energy=.42
+	key.light_energy=.65
+	# Simulate a warm edge on the avatar from the lamps down the lane.
+	var rim=DirectionalLight3D.new()
+	add_child(rim)
+	rim.rotation=Vector3(-.5,-2.36,0)
+	rim.light_color=Color("ffb36b")
+	rim.light_energy=1.5
+	rim.light_cull_mask=2
 	var mesh=MeshInstance3D.new()
 	add_child(mesh)
 	mesh.mesh=st.commit()
@@ -296,6 +303,7 @@ func _ready():
 	env.fog_sky_affect=.1
 	env.background_color=Color("264164")
 	var model=$Player/Body/Larten/Biped/Skeleton3D/Face
+	model.layers=3
 	for i in model.mesh.get_surface_count():
 		var skin=model.get_surface_override_material(i)
 		skin.shading_mode=BaseMaterial3D.SHADING_MODE_PER_PIXEL

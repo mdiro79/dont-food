@@ -9,6 +9,7 @@ var clock := 0.0
 var running := 0.0
 var airborne := 0.0
 var landing := 0.0
+var tails := [0.0,0.0]
 var was_in_air := false
 var shadow: MeshInstance3D
 
@@ -21,7 +22,14 @@ func _ready():
 		var material = model.mesh.surface_get_material(i).duplicate()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		model.set_surface_override_material(i,material)
-	shadow = preload("res://world/forms.gd").new().form(self,Vector3(0,0.015,0),Vector3(0.82,0.01,0.52),"513846",12)
+	shadow = MeshInstance3D.new()
+	shadow.mesh = PlaneMesh.new()
+	shadow.mesh.size = Vector2(1.05,0.82)
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.position.y = 0.015
+	shadow.material_override = ShaderMaterial.new()
+	shadow.material_override.shader = preload("res://actors/contact.gdshader")
+	add_child(shadow)
 	step(0.0,0.0)
 
 func turn(bone: String, delta_rotation: Quaternion):
@@ -82,6 +90,13 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 		var bend := acos(clampf(Vector2(z,height).length()/0.8349,0,1))
 		var thigh := -atan2(z,height)-bend
 		turn("Thigh"+suffix,Quaternion(Vector3.RIGHT,thigh))
+		# Let the cloth trail, only lifting with the rearward thigh.
+		var panel := 0 if side > 0 else 1
+		var wind := gait*(0.1+0.32*running)+airborne*0.36
+		var spread := 0.045*gait+0.08*airborne
+		var target := maxf(thigh*0.78,wind)+0.026*gait*sin(t*TAU)
+		tails[panel] = lerpf(tails[panel],target,1.0-exp(-delta*14.0))
+		turn("Tail"+suffix,Quaternion(Vector3.RIGHT,tails[panel])*Quaternion(Vector3.BACK,side*spread))
 		turn("Shin"+suffix,Quaternion(Vector3.RIGHT,2*bend))
 		var toe := gait*(push*(0.36+0.29*running)-heel*0.21+arc*(0.32+0.77*running)*(1-u))+0.26*airborne
 		turn("Foot"+suffix,Quaternion(Vector3.RIGHT,-thigh-2*bend+toe))
