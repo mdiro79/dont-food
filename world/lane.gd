@@ -94,53 +94,29 @@ func taper(p,lo,hi,h,color,glass=false):
 		var top=p+Vector3.UP*h
 		face(p+a*lo,p+b*lo,top+b*hi,top+a*hi,Color(color),not glass)
 
+var walls=preload("res://world/walls/kit.gd").new()
+
 func facade(side,z,h):
 	var x=side*5.0
-	var stone=Color(["8c7970","787783","907d6f","6e6c71"][rng.randi()%4])
+	var house=z in ([8,-10,-22] if side<0 else [2,-16,14])
+	var panel=z in ([2,-16] if side<0 else [8,-4,-22])
+	if house: h=8
+	walls.building(side,z,h,house,panel)
+	barrier(Vector3(side*4.88,1.96,z-3),Vector3(1.02,3.8,1.02))
+	if house:
+		# The centre of the painted door is 100/448 of the width off centre.
+		var entrance=z+side*1.214
+		barrier(Vector3(side*4.69,.195,entrance),Vector3(.34,.23,1.62))
+		barrier(Vector3(side*4.8,1.6,entrance),Vector3(.26,3.2,2.1))
+	else:
+		barrier(Vector3(side*4.86,1.77,z),Vector3(.46,3.55,6))
 	box(Vector3(x+side*2.1,h*.5,z),Vector3(4,h,6),DARK)
-	for row in int(h*2):
-		var u=-3.0
-		while u<2.99:
-			var w=minf(3-u,rng.randf_range(.76,1.38))
-			box(Vector3(x,row*.5+.25,z+u+w*.5),Vector3(rng.randf_range(.26,.34),.48,w-.018),stone*rng.randf_range(.82,1.1))
-			u+=w
-	for i in 9:
-		box(Vector3(x-side*.29,.23+i*.46,z-2.85),Vector3(.47,.449,.62),Color("806f61")*rng.randf_range(.85,1.08))
-	for y in [.28,3.52,3.7]:
-		box(Vector3(x-side*.31,y,z-2.85),Vector3(.62,.16,.79),TRIM)
-	for y in [.24,3.8,h-.25,h]:
+	for y in ([h-.25,h] if house else [3.8,h-.25,h]):
 		box(Vector3(x,y,z),Vector3(.58,.2,6),TRIM)
-	for k in [-1,1]:
-		var f=x-side*.23
-		var t=z+k*1.46
-		box(Vector3(f,1.24,t),Vector3(.1,2.52,1.54),DARK)
-		var barred=k==1 and int(z)%12!=2
-		finish=2 if barred else 1
-		for j in range(-4,5):
-			var height=2.46+sqrt(.59-pow(j*.17,2))
-			box(Vector3(f-side*.06,height*.5,t+j*.17),Vector3(.07,height,.04 if barred else .159),Color("593934")*rng.randf_range(.65,1.05))
-		finish=0
-		if barred:
-			box(Vector3(f,1,t),Vector3(.32,1.98,1.55),TRIM)
-		else:
-			for i in 12:
-				var a=i*TAU/12
-				box(Vector3(f-side*.17,1.36+.107*sin(a),t+.107*cos(a)),Vector3(.04,.06,.033),IRON,-a)
-		for y in [.47,1.95]:
-			box(Vector3(f-side*.11,y,t),Vector3(.08,.11,1.52),IRON)
-		arch(Vector3(f,2.45,t),.86,side)
-		for sign in [-1,1]:
-			for i in 5:
-				box(Vector3(f,.245+i*.49,t+sign*.86),Vector3(.29,.48,.24),TRIM)
-		for j in range(5,h-1,3):
-			box(Vector3(f,j,t),Vector3(.1,1.94,1.33),DARK)
-			var glow=rng.randf()<.35
-			for i in [-1,1]:
-				for b in [-1,0,1]:
-					box(Vector3(f-side*.06,j+b*.56,t+i*.28),Vector3(.04,.5,.5),"e0a260" if glow else "31425c",0,Vector3.UP,false)
-			box(Vector3(f,j-1,t),Vector3(.51,.15,1.62),TRIM)
-			box(Vector3(f,j+1,t),Vector3(.42,.12,1.57),TRIM)
-	if rng.randf()<.7:
+	if not house:
+		for k in [-1,1]:
+			opening(side,z,h,k,panel and k==-1)
+	if not house and rng.randf()<.7:
 		box(Vector3(x-side*.57,4,z),Vector3(1.3,.22,4.6),TRIM)
 		for i in range(-11,12):
 			box(Vector3(x-side*1.15,4.5,z+i*.2),Vector3(.043,.9,.043),IRON)
@@ -151,16 +127,45 @@ func facade(side,z,h):
 	box(Vector3(x+side,h+1.6,z+.8),Vector3(.55,4,.55),TRIM)
 	box(Vector3(x+side,h+3.6,z+.8),Vector3(.7,.19,.7),IRON)
 
-func lantern(p,halo):
-	if p==lamps[0]:
-		box(p+Vector3(-.44,.81,0),Vector3(1.05,.06,.07),IRON)
-		box(p+Vector3(-.65,.53,0),Vector3(.67,.05,.06),IRON,.86,Vector3.BACK)
-		box(p+Vector3.UP*.66,Vector3(.04,.31,.05),IRON)
-	else:
-		box(p-Vector3.UP*1.52,Vector3(.095,2.52,.095),IRON)
-		for i in 4:
-			var w=.42-.067*i
-			box(p-Vector3.UP*(2.72-.11*i),Vector3(w,.125,w),IRON)
+func opening(side,z,h,k,blank):
+	var x=side*5.0
+	var f=x-side*.23
+	var t=z+k*1.46
+	if not blank:
+		box(Vector3(f,1.24,t),Vector3(.1,2.52,1.54),DARK)
+		var barred=k==1 and int(z)%12!=2
+		finish=2 if barred else 1
+		for j in range(-4,5):
+			var height=2.46+sqrt(.59-pow(j*.17,2))
+			box(Vector3(f-side*.06,height*.5,t+j*.17),Vector3(.07,height,.04 if barred else .159),Color("593934")*rng.randf_range(.65,1.05))
+		finish=0
+		if barred:
+			walls.place(walls.apron_mesh,side,t,.075,.22)
+			box(Vector3(f-side*.12,1.39,t),Vector3(.32,.09,1.65),TRIM)
+		else:
+			for i in 12:
+				var a=i*TAU/12
+				box(Vector3(f-side*.17,1.36+.107*sin(a),t+.107*cos(a)),Vector3(.04,.06,.033),IRON,-a)
+		for y in ([1.95] if barred else [.47,1.95]):
+			box(Vector3(f-side*.11,y,t),Vector3(.08,.11,1.52),IRON)
+		arch(Vector3(f,2.45,t),.86,side)
+		for sign in [-1,1]:
+			for i in 5:
+				box(Vector3(f,.245+i*.49,t+sign*.86),Vector3(.29,.48,.24),TRIM)
+	for j in range(5,h-1,3):
+		box(Vector3(f,j,t),Vector3(.1,1.94,1.33),DARK)
+		var glow=rng.randf()<.35
+		for i in [-1,1]:
+			for b in [-1,0,1]:
+				box(Vector3(f-side*.06,j+b*.56,t+i*.28),Vector3(.04,.5,.5),"e0a260" if glow else "31425c",0,Vector3.UP,false)
+		box(Vector3(f,j-1,t),Vector3(.51,.15,1.62),TRIM)
+		box(Vector3(f,j+1,t),Vector3(.42,.12,1.57),TRIM)
+
+func lamp_post(p):
+	box(p-Vector3.UP*1.52,Vector3(.095,2.52,.095),IRON)
+	for i in 4:
+		var w=.42-.067*i
+		box(p-Vector3.UP*(2.72-.11*i),Vector3(w,.125,w),IRON)
 	taper(p-Vector3.UP*.22,.104,.177,.44,"ffda86",true)
 	finish=2
 	for a in [-1,1]:
@@ -173,6 +178,10 @@ func lantern(p,halo):
 	box(p-Vector3.UP*.24,Vector3(.27,.055,.27),IRON)
 	taper(p-Vector3.UP*.35,.035,.134,.09,IRON)
 	finish=0
+
+func lantern(p,halo):
+	if p!=lamps[0]:
+		lamp_post(p)
 	var s=Sprite3D.new()
 	add_child(s)
 	s.position=p+Vector3(.18 if p.x<0 else -.18,0,.2)
@@ -200,7 +209,9 @@ func _ready():
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 9:
 		lamps.append(Vector3(-3.16 if i%2==0 else 3.16,2.76,7-i*4.6))
-	lamps[0]=Vector3(-3.85,2.31,7.96)
+	lamps[0]=Vector3(-4.40,2.58,8.16)
+	add_child(walls)
+	walls.setup(lamps)
 	var img=Image.create(128,128,false,Image.FORMAT_RGBA8)
 	for i in 128:
 		for j in 128:
@@ -212,7 +223,7 @@ func _ready():
 	for side in [-1,1]:
 		for i in 9:
 			facade(side,14-i*6,rng.randi_range(7,12))
-		barrier(Vector3(side*5,5,-10),Vector3(1.3,10,54))
+		barrier(Vector3(side*5,5,-10),Vector3(.54,10,54))
 		# Sloped collision strip bridges the curb without catching the capsule.
 		barrier(Vector3(side*3.82,.042,-10),Vector3(1.78,.084,54))
 		barrier(Vector3(side*2.8,-.012,-10),Vector3(.32,.102,54),side*.29)
