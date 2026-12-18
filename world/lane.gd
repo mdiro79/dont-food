@@ -14,9 +14,9 @@ func shade(p, n, base):
 	for l in lamps:
 		var d = l-p
 		if l==lamps[0] and n.y>.7 and p.y<.25:
-			d.x-=2.38
-			d.z+=.88
-			d.y*=.74
+			d.x+=1.85
+			d.z+=.43
+			d.y*=1.14
 		var r = d.length_squared()
 		if r<32:
 			c += base*Color(1,.62,.27)*(.25+.75*maxf(0,n.dot(d.normalized())))*6.7/(1+r)*pow(1-r/32,2)
@@ -221,13 +221,11 @@ func _ready():
 				paving(side*(3.25+j*.91),.067,16.75-i*.5,.91,.5)
 			box(Vector3(side*2.83,.038,16.75-i*.5),Vector3(.17,.135,.49),TRIM)
 	barrier(Vector3(0,-.5,-10),Vector3(10,1,54))
-	box(Vector3(0,-.11,-10),Vector3(10,.16,54),DARK)
-	for i in 225:
-		var x=-2.8
-		while x<2.79:
-			var w=minf(rng.randf_range(.27,.48),2.8-x)
-			paving(x+w*.5,-.018,16.88-i*.24,w,.24)
-			x+=w
+	finish=6
+	for i in 54:
+		for j in 6:
+			box(Vector3(j-2.5,-.069,16.5-i),Vector3(1,.1,1),"675445")
+	road()
 	for z in [-28,15]:
 		barrier(Vector3(0,3,z),Vector3(10,8,.5))
 		box(Vector3(0,2.9,z),Vector3(10,5.8,.4),"514955")
@@ -315,3 +313,53 @@ func _ready():
 func _unhandled_key_input(event):
 	if event.is_pressed() and event.keycode==KEY_F2:
 		get_tree().change_scene_to_file("res://main.tscn")
+
+# The collision plane spans the joints. The raised faces stay within 4 mm of it.
+const COURSE = [.22,.23,.20,.21,.286,.134]
+const STONES = ["bcac92","a39f96","9c9285","a7a5a1","b3a087","918e89","afa696"]
+
+func road():
+	var z=17.0
+	for row in 252:
+		var h=minf(COURSE[row%6],z+37)
+		if h<.01: break
+		var x=-2.785
+		while x<2.78:
+			var width=rng.randf_range(1.18,1.93)*h
+			if row%6==4: width=rng.randf_range(.29,.48)
+			if 2.785-x-width<.16: width=2.785-x
+			sett(Vector3(x+width*.5,0,z-h*.5),width,h)
+			x+=width
+		z-=h
+	finish=0
+
+func sett(p,w,h):
+	var color=Color(STONES[rng.randi()%STONES.size()])*rng.randf_range(.94,1.12)
+	var seed_value=rng.randf()
+	var a=w*.5-.008
+	var b=h*.5-.008
+	var bottom=[]
+	var rim=[]
+	var level=rng.randf_range(-.001,.003)
+	for corner in [Vector3(-1,0,-1),Vector3(-1,0,1),Vector3(1,0,1),Vector3(1,0,-1)]:
+		var chop=rng.randf_range(.012,.036)
+		var inset=rng.randf_range(.006,.013)
+		for j in 2:
+			var along_x=(j==0)==(corner.x==corner.z)
+			var q=Vector3(a-(chop if along_x else 0.),0,b-(0. if along_x else chop))*corner
+			bottom.append(p+q-Vector3.UP*.016)
+			rim.append(p+q-corner*inset+Vector3.UP*(level+rng.randf_range(-.001,.001)))
+	var start=vertices
+	var tint=shade(p,Vector3.UP,color)*Color(1.13,1.05,.92)
+	for q in rim:
+		st.set_color(tint)
+		st.set_uv(Vector2((q.x-p.x)/w+.5,(q.z-p.z)/h+.5))
+		st.set_uv2(Vector2(4,seed_value))
+		st.add_vertex(q)
+		vertices+=1
+	for i in range(1,7):
+		for j in [0,i,i+1]:
+			st.add_index(start+j)
+	finish=5
+	for i in 8:
+		face(bottom[i-1],bottom[i],rim[i],rim[i-1],color*.95)
