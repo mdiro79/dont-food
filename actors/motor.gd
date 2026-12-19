@@ -38,7 +38,7 @@ func _physics_process(delta):
 	if position.y < -3 or Input.is_action_just_pressed("reset"):
 		respawn()
 	intent.sample()
-	var v = $Rig.basis * Vector3(intent.move.x,0,intent.move.y) * (4.2 if intent.sprint and can_run else 1.7)
+	var v = $Rig.basis * Vector3(intent.move.x,0,intent.move.y) * (4.2 if intent.sprint and can_run else 0.90)
 	var desired=v
 	if weighted_motion:
 		var accel = (19.0 if v.is_zero_approx() else 12.0) if is_on_floor() else 3.2

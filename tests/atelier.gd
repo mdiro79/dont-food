@@ -34,7 +34,7 @@ func run():
     DirAccess.make_dir_recursive_absolute(path)
     for shot in [["face",0,1.8,.36],["three",-.52,1.8,.36],["side",PI/2,1.8,.36],["nape",2.55,1.8,.36],["front",0,.98,2.1],["rear",PI,.98,2.1],["turn",-.53,.98,2.1],["run",1.24,.98,2.1],["walk",3.7,.98,2.1]]:
         if shot[0]=="run" or shot[0]=="walk":
-            var speed=4.2 if shot[0]=="run" else 1.7
+            var speed=4.2 if shot[0]=="run" else 0.90
             for i in 45: body.step(speed/60.,1./60)
         c.size=shot[3]
         c.position=Vector3(sin(shot[1])*4,shot[2],-cos(shot[1])*4)

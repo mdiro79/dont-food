@@ -34,8 +34,9 @@ for o in [body,head]:
   h=smooth(z,1.11,.048);j=smooth(-y,.053,.025)*(1-smooth(z,1.149,.012))*h
   weight('Head',h-j);weight('Neck',1-h);weight('Jaw',j)
  else:
-  arm=smooth(x,.123+.34*np.clip(.96-z,0,.25),.037)*(1-smooth(z,1.026,.092))
-  leg=1-smooth(z,.635,.114);tail=smooth(y,.066,.028)*(1-smooth(z,.675,.108))
+  boundary=np.interp(z,[.55,.7,.8,.85,.9,.98,1.04],[.196,.177,.125,.116,.116,.124,.135])
+  arm=smooth(x,boundary,np.interp(z,[.85,.94,1.04],[.018,.04,.08]))*smooth(z,.52,.04)*(1-smooth(z,1.026,.092))
+  leg=1-smooth(z,.635,.114);tail=smooth(z,.442,.034)*smooth(y,.064,.023)*(1-smooth(z,.675,.108))
   trunk=(1-arm)*(1-leg)*(1-tail)
   spine=smooth(z,.745,.112);ch=smooth(z,.886,.13)
   weight('Hips',trunk*(1-spine));weight('Spine',trunk*(spine-ch));weight('Chest',trunk*ch)

@@ -23,7 +23,7 @@ func run():
 	check(session.count==0,"Out of range ignition")
 	Input.action_press("forward")
 	var height = 0.0
-	for i in Engine.physics_ticks_per_second*12:
+	for i in Engine.physics_ticks_per_second*68/3:
 		await physics_frame
 		height = maxf(height,player.position.y)
 		if session.count < 3 and player.position.distance_to(main.get_node("World").lamps[session.count])<2.2:
@@ -43,7 +43,7 @@ func run():
 		await physics_frame
 	var planar = Vector2(player.position.x,player.position.z-9).length()
 	print("Diagonal ",planar)
-	check(abs(planar-1.7)<0.1,"Diagonal speed")
+	check(abs(planar-0.90)<0.1,"Diagonal speed")
 	Input.action_release("forward")
 	Input.action_release("right")
 	player.position=Vector3(7,0,9)
@@ -59,7 +59,7 @@ func run():
 		for tick in Engine.physics_ticks_per_second:
 			await physics_frame
 		Input.action_release(action)
-		check(abs(player.position.z-(13.3 if i%2==0 else 15.0))<0.03,"Flat movement")
+		check(abs(player.position.z-(14.1 if i%2==0 else 15.0))<0.03,"Flat movement")
 	var press = InputEventScreenTouch.new()
 	press.pressed = true
 	press.position = Vector2(120,400)
