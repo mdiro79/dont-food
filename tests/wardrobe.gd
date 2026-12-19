@@ -19,6 +19,7 @@ func run():
 		return fail("Unexpected relaxed pose dimensions: %s" % bounds)
 	var used := {}
 	var count := 0
+	var jaw_vertices := 0
 	for part in [model, rig.get_node("Costume")]:
 		model = part
 		var cloth := model.get_surface_override_material(0) as ShaderMaterial
@@ -43,6 +44,10 @@ func run():
 				return fail("Expected four weight slots per vertex on surface %d" % s)
 			for v in points.size():
 				var total := 0.0
+				# The front of the mandible must not stretch with the neck during sprint.
+				var chin := model.name == &"Portrait" and points[v].y >= 1.114 and points[v].y < 1.135 and points[v].z > .045
+				if chin:
+					jaw_vertices += 1
 				for j in range(v*4, v*4+4):
 					if weights[j] == 0:
 						continue
@@ -51,11 +56,15 @@ func run():
 						return fail("Invalid influence at surface %d vertex %d" % [s, v])
 					if points[v].y < 0.1 and not (str(bindings[bind]).begins_with("DEF-foot") or str(bindings[bind]).begins_with("DEF-toe") or str(bindings[bind]).begins_with("DEF-shin")):
 						return fail("Unexpected boot influence")
+					if chin and bindings[bind] != &"DEF-spine.006":
+						return fail("Neck influence on the chin")
 					used[bindings[bind]] = true
 					total += weights[j]
 				if not points[v].is_finite() or not is_finite(total) or absf(total - 1.0) > 0.001:
 					return fail("Invalid position or weights at surface %d vertex %d" % [s, v])
 			count += points.size()
+	if jaw_vertices == 0:
+		return fail("No chin samples")
 	for bone in [&"DEF-spine.006", &"DEF-spine.003", &"DEF-hand.L", &"DEF-hand.R", &"DEF-thigh.L", &"DEF-thigh.R", &"DEF-foot.L", &"DEF-foot.R"]:
 		if not used.has(bone):
 			return fail("No geometry attached to %s" % bone)
