@@ -40,10 +40,8 @@ func _ready():
 	st.generate_normals()
 	var visual=MeshInstance3D.new()
 	visual.mesh=st.commit()
-	var mat=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.vertex_color_is_srgb=true
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://world/staves.gdshader")
 	visual.material_override=mat
 	add_child(visual)
 	var shape=CollisionShape3D.new()

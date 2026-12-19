@@ -2,6 +2,7 @@ extends SceneTree
 
 func _initialize():
 	change_scene_to_file("res://world/lane.tscn")
+	await scene_changed
 	for i in 6:
 		await physics_frame
 	var p=current_scene.get_node("Player")

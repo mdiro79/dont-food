@@ -11,6 +11,7 @@ func check(ok,label,value):
 func _initialize():
 	Engine.physics_ticks_per_second=int(OS.get_environment("TEST_HZ"))
 	change_scene_to_file("res://world/lane.tscn")
+	await scene_changed
 	for i in 12: await physics_frame
 	var p=current_scene.get_node("Player")
 	p.get_node("Rig").rotation.y=0

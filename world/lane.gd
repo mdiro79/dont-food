@@ -4,6 +4,7 @@ extends StaticBody3D
 var st = SurfaceTool.new()
 var rng = RandomNumberGenerator.new()
 var lamps = []
+var street: ShaderMaterial
 const IRON = "262537"
 const TRIM = "726963"
 const DARK = "211c26"
@@ -202,7 +203,7 @@ func lantern(p,halo):
 	light.position=p
 	light.light_color=Color("ffb563")
 	light.omni_range=6
-	light.light_energy=3
+	light.light_energy=2.65
 
 func _ready():
 	rng.seed=451
@@ -279,7 +280,7 @@ func _ready():
 	add_child(rim)
 	rim.rotation=Vector3(-.5,-2.36,0)
 	rim.light_color=Color("ffb36b")
-	rim.light_energy=1.5
+	rim.light_energy=.94
 	rim.light_cull_mask=2
 	var mesh=MeshInstance3D.new()
 	add_child(mesh)
@@ -304,11 +305,13 @@ func _ready():
 	env.background_color=Color("264164")
 	var model=$Player/Body/Larten/Character/Skeleton3D/Portrait
 	model.layers=3
+	$Player/Body/Larten/Character/Skeleton3D/Costume.layers=3
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("aec3ec")
 	env.fog_enabled=true
-	env.fog_light_color=Color("526781")
-	env.fog_density=.015
+	env.fog_light_color=Color("485e7c")
+	env.fog_density=.012
+	env.ambient_light_energy=.81
 	var we=WorldEnvironment.new()
 	add_child(we)
 	we.environment=env
@@ -336,6 +339,7 @@ func road():
 	add_child(road_surface)
 	var material = ShaderMaterial.new()
 	material.shader = preload("res://world/setts.gdshader")
+	street = material
 	material.set_shader_parameter("cobbles", preload("res://world/setts.jpg"))
 	material.set_shader_parameter("span", ROAD_REPEAT)
 	material.set_shader_parameter("origin", ROAD_CENTER)
@@ -353,3 +357,7 @@ func road():
 		piece.position.z = -35.5 + 3.0*i
 		piece.extra_cull_margin = .03
 		road_surface.add_child(piece)
+
+func _process(_delta):
+	if street:
+		street.set_shader_parameter("walker",$Player.global_position)

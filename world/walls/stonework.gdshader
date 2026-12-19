@@ -19,13 +19,14 @@ void vertex() {
 		float r=dot(d,d);
 		float falloff=max(0.,1.-r/35.);
 		float incidence=.33+.67*max(0.,dot(normal,normalize(d)));
-		light+=vec3(1.,.61,.26)*falloff*falloff*incidence*6.6/(1.9+r);
+		light+=vec3(1.,.61,.26)*falloff*falloff*incidence*5.65/(1.9+r);
 	}
 	light*=mix(.48,1.,smoothstep(.07,.96,p.y));
 }
 void fragment(){
 	vec3 colour=texture(sheet,UV).rgb;
-	ALBEDO=colour*light;
+	float mortar = smoothstep(.10,.43,dot(colour,vec3(.30,.59,.11)));
+	ALBEDO=colour*light*mix(.85,1.03,mortar);
 	if(is_house){
 		vec2 pixel=UV*vec2(1344.,756.);
 		float bulb=1.-smoothstep(.75,1.,length((pixel-vec2(367.,487.))/vec2(10.,14.)));
