@@ -10,7 +10,10 @@ var running := 0.0
 var airborne := 0.0
 var landing := 0.0
 @onready var walk: Animation = $Larten/AnimationPlayer.get_animation("InPlace")
-var tracks := {}
+const SPRINT: Animation = preload("res://actors/crepsley/Sprint.tres")
+const SPRINT_STRIDE = 4.2 * 21.0 / 24.0
+var walk_tracks := {}
+var sprint_tracks := {}
 const WALK_STRIDE = 36 * 0.021 * 1.46
 var was_in_air := false
 var shadow: MeshInstance3D
@@ -28,12 +31,8 @@ func _ready():
 	for i in rig.get_bone_count():
 		var axes = rig.get_bone_global_rest(i).basis.get_rotation_quaternion()
 		joints[rig.get_bone_name(i)] = [i, rig.get_bone_rest(i).basis.get_rotation_quaternion()*axes.inverse(), axes]
-	for track in walk.get_track_count():
-		var path := walk.track_get_path(track)
-		if path.get_subname_count() == 1:
-			var index := rig.find_bone(path.get_subname(0))
-			if index >= 0:
-				tracks[track] = index
+	walk_tracks = map_tracks(walk)
+	sprint_tracks = map_tracks(SPRINT)
 	shadow = MeshInstance3D.new()
 	shadow.mesh = PlaneMesh.new()
 	shadow.mesh.size = Vector2(1.05,0.82)
@@ -55,7 +54,7 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 	clock += delta
 	var speed := distance/maxf(delta,0.00001)
 	running = move_toward(running,smoothstep(1.7,4.15,speed),delta*3.5)
-	var stride := lerpf(WALK_STRIDE,2.52,running)
+	var stride := lerpf(WALK_STRIDE,SPRINT_STRIDE,running)
 	if not flying:
 		phase = fposmod(phase+distance/stride,1.0)
 	if was_in_air and not flying:
@@ -65,6 +64,10 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 	airborne = move_toward(airborne,1.0 if flying else 0.0,delta*9)
 	blend = move_toward(blend,clampf(speed/0.88,0,1),delta*8)
 	var gait := blend*(1-airborne)
+	if running == 1.0 and gait == 1.0:
+		$Larten.position = Vector3.ZERO
+		apply_clip(SPRINT,sprint_tracks,phase*SPRINT.length,1.0)
+		return
 	var swing := cos(phase*TAU)*gait
 	var compression := sin(landing*PI)*0.13
 	var breathing := sin(clock*2.35)
@@ -113,24 +116,40 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 		turn("DEF-forearm"+suffix,Quaternion(Vector3.RIGHT,-0.18-1.10*running-0.33*airborne+0.10*drive))
 		turn("DEF-hand"+suffix,Quaternion(Vector3.RIGHT,0.17*drive+0.28*maxf(0,-drive)*(1-running)))
 
-	# Blend the recorded left-strike stride into procedural idle, sprint and jump.
-	var weight := gait * (1.0-running)
-	$Larten.position *= 1.0-weight
-	if weight <= 0.0:
+	# Both clips start with left foot contact. Never apply the captured travel
+	# twice: the CharacterBody owns translation and the clips stay in place.
+	$Larten.position *= 1.0-gait
+	if gait <= 0.0:
 		return
-	var frame := 22.0 + phase * 36.0
-	var time := frame / 24.0
-	var seam := smoothstep(55.0,58.0,frame)
+	var sprint_weight := gait*running
+	if sprint_weight < 1.0:
+		var frame := 22.0 + phase * 36.0
+		var seam := smoothstep(55.0,58.0,frame)
+		apply_clip(walk,walk_tracks,frame/24.0,(gait-sprint_weight)/(1.0-sprint_weight),seam)
+	if sprint_weight > 0.0:
+		apply_clip(SPRINT,sprint_tracks,phase*SPRINT.length,sprint_weight)
+
+func map_tracks(clip: Animation) -> Dictionary:
+	var result := {}
+	for track in clip.get_track_count():
+		var path := clip.track_get_path(track)
+		if path.get_subname_count() == 1:
+			var index := rig.find_bone(path.get_subname(0))
+			if index >= 0:
+				result[track] = index
+	return result
+
+func apply_clip(clip: Animation, tracks: Dictionary, time: float, weight: float, seam := 0.0):
 	for track in tracks:
 		var bone: int = tracks[track]
-		match walk.track_get_type(track):
+		match clip.track_get_type(track):
 			Animation.TYPE_ROTATION_3D:
-				var q := walk.rotation_track_interpolate(track,time)
+				var q := clip.rotation_track_interpolate(track,time)
 				if seam > 0:
-					q = q.slerp(walk.rotation_track_interpolate(track,time-1.5),seam)
+					q = q.slerp(clip.rotation_track_interpolate(track,time-1.5),seam)
 				rig.set_bone_pose_rotation(bone,rig.get_bone_pose_rotation(bone).slerp(q,weight))
 			Animation.TYPE_POSITION_3D:
-				var pos := walk.position_track_interpolate(track,time)
+				var pos := clip.position_track_interpolate(track,time)
 				if seam > 0:
-					pos = pos.lerp(walk.position_track_interpolate(track,time-1.5),seam)
+					pos = pos.lerp(clip.position_track_interpolate(track,time-1.5),seam)
 				rig.set_bone_pose_position(bone,rig.get_bone_pose_position(bone).lerp(pos,weight))
