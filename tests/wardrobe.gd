@@ -10,16 +10,16 @@ func run():
 	player.set_physics_process(false)
 	var body = player.get_node("Body")
 	var rig: Skeleton3D = body.rig
-	var model: MeshInstance3D = rig.get_node_or_null("Face")
-	if rig.get_bone_count() != 22 or not model or not model.skin or not model.mesh:
+	var model: MeshInstance3D = rig.get_node_or_null("Portrait")
+	if rig.get_bone_count() != 64 or not model or not model.skin or not model.mesh:
 		return fail("Missing Biped skin or geometry")
-	var bounds := model.mesh.get_aabb().merge(rig.get_node("Body").mesh.get_aabb())
+	var bounds := model.mesh.get_aabb().merge(rig.get_node("Costume").mesh.get_aabb())
 	# Rest pose is arms lowered, boot soles on the ground, crown just below the capsule.
-	if absf(bounds.position.y) > 0.02 or absf(bounds.end.y - 1.875) > 0.04 or absf(bounds.size.x - 0.847) > 0.10:
+	if absf(bounds.position.y) > 0.02 or absf(bounds.end.y - 1.282) > 0.04 or absf(bounds.size.x - 0.58) > 0.10:
 		return fail("Unexpected relaxed pose dimensions: %s" % bounds)
 	var used := {}
 	var count := 0
-	for part in [model, rig.get_node("Body")]:
+	for part in [model, rig.get_node("Costume")]:
 		model = part
 		var cloth := model.get_surface_override_material(0) as ShaderMaterial
 		if not cloth:
@@ -49,14 +49,14 @@ func run():
 					var bind: int = bones[j]
 					if bind < 0 or bind >= model.skin.get_bind_count() or weights[j] < 0:
 						return fail("Invalid influence at surface %d vertex %d" % [s, v])
-					if points[v].y < 0.55 and bindings[bind] in [&"Tail.L", &"Tail.R"]:
-						return fail("Boot influenced by coat")
+					if points[v].y < 0.1 and not (str(bindings[bind]).begins_with("DEF-foot") or str(bindings[bind]).begins_with("DEF-toe") or str(bindings[bind]).begins_with("DEF-shin")):
+						return fail("Unexpected boot influence")
 					used[bindings[bind]] = true
 					total += weights[j]
 				if not points[v].is_finite() or not is_finite(total) or absf(total - 1.0) > 0.001:
 					return fail("Invalid position or weights at surface %d vertex %d" % [s, v])
 			count += points.size()
-	for bone in [&"Tail.L", &"Tail.R", &"Head", &"Chest", &"Hand.L", &"Hand.R", &"Thigh.L", &"Thigh.R", &"Foot.L", &"Foot.R"]:
+	for bone in [&"DEF-spine.006", &"DEF-spine.003", &"DEF-hand.L", &"DEF-hand.R", &"DEF-thigh.L", &"DEF-thigh.R", &"DEF-foot.L", &"DEF-foot.R"]:
 		if not used.has(bone):
 			return fail("No geometry attached to %s" % bone)
 	for frame in 90:

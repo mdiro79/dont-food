@@ -302,12 +302,8 @@ func _ready():
 	env.sky.sky_material=dusk
 	env.fog_sky_affect=.1
 	env.background_color=Color("264164")
-	var model=$Player/Body/Larten/Biped/Skeleton3D/Face
+	var model=$Player/Body/Larten/Character/Skeleton3D/Portrait
 	model.layers=3
-	for i in model.mesh.get_surface_count():
-		var skin=model.get_surface_override_material(i)
-		skin.shading_mode=BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		skin.roughness=.92
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("aec3ec")
 	env.fog_enabled=true

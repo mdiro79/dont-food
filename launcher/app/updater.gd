@@ -14,7 +14,7 @@ func _init(binary, storage):
 
 func request(url: String, args: Array, output: Array) -> int:
 	# Ignore curlrc so credentials and local settings cannot change the request.
-	return OS.execute(client, ["-q","--fail","--silent","--connect-timeout","8","--max-time","120","--user-agent","DontFood/0.1.3"] + args + [url],output)
+	return OS.execute(client, ["-q","--fail","--silent","--connect-timeout","8","--max-time","120","--user-agent","DontFood/0.1.4"] + args + [url],output)
 
 func api(endpoint):
 	var output = []
@@ -43,6 +43,31 @@ func allowed(path: String):
 			return false
 	return path.get_extension().to_lower() not in ["exe","cmd","bat","dll","ps1","com","lnk","gdextension","pck","md"]
 
+# One curl process per batch reuses connections. Always verify individual
+# outputs because a successful final transfer can mask an earlier failure.
+func matches(path, entry):
+	if not FileAccess.file_exists(path):
+		return false
+	var input = FileAccess.open(path,FileAccess.READ)
+	if not input or input.get_length()!=entry.size:
+		return false
+	var data = input.get_buffer(entry.size)
+	return data.size()==entry.size and digest(data)==entry.sha
+
+func fetch_batch(batch):
+	var args = ["--parallel","--parallel-max","4","--retry","2","--max-filesize",str(LIMIT)]
+	for job in batch:
+		args.append_array(["--output",job.file,job.url])
+	var last_url = args.pop_back()
+	request(last_url,args,[])
+	for job in batch:
+		if matches(job.file,job.entry):
+			continue
+		# Also supports older Windows curl builds without --parallel.
+		if request(job.url,["--retry","2","--max-filesize",str(LIMIT),"--output",job.file],[])!=0 or not matches(job.file,job.entry):
+			return false
+	return true
+
 func install(current: String):
 	var commit = api("commits/"+BRANCH)
 	var sha = str(commit.get("sha",""))
@@ -58,6 +83,7 @@ func install(current: String):
 		return [dest]
 	var stage = home.path_join("stage-"+str(Time.get_ticks_usec())+"-"+str(OS.get_process_id()))
 	var used = {}
+	var pending = []
 	var total = 0
 	for entry in tree.tree:
 		var path = entry.path
@@ -67,30 +93,23 @@ func install(current: String):
 		if used.has(path.to_lower()) or entry.mode=="120000" or entry.size>LIMIT or total>256*1024*1024:
 			return "فایل ناسازگار یا بیش از حد بزرگ است."
 		used[path.to_lower()] = true
-		var data = PackedByteArray()
 		var old = current.path_join(path)
-		if FileAccess.file_exists(old):
-			data = FileAccess.get_file_as_bytes(old)
 		var file = stage.path_join(path)
 		if DirAccess.make_dir_recursive_absolute(file.get_base_dir())!=OK:
 			return "پوشهٔ نصب قابل نوشتن نیست."
-		if digest(data)==entry.sha:
-			var out = FileAccess.open(file,FileAccess.WRITE)
-			if not out:
-				return "ذخیرهٔ فایل ناموفق بود."
-			out.store_buffer(data)
-			out.close()
-		else:
-			var segments = PackedStringArray()
-			for part in path.split("/"):
-				segments.append(part.uri_encode())
-			var url = RAW+sha+"/"+"/".join(segments)
-			if request(url,["--max-filesize",str(LIMIT),"--output",file],[])!=0:
-				return "دریافت فایل متوقف شد. دوباره تلاش کن."
-		if digest(FileAccess.get_file_as_bytes(file))!=entry.sha:
-			return "خطا در نوشتن فایل."
+		if matches(old,entry):
+			if DirAccess.copy_absolute(old,file)!=OK or not matches(file,entry):
+				return "خطا در نوشتن فایل."
+			continue
+		var segments = PackedStringArray()
+		for part in path.split("/"):
+			segments.append(part.uri_encode())
+		pending.append({"url":RAW+sha+"/"+"/".join(segments),"file":file,"entry":entry})
 	if not used.has("project.godot") or not used.has("main.tscn"):
 		return "پروژهٔ گودوت ناقص است."
+	for start in range(0,pending.size(),12):
+		if not fetch_batch(pending.slice(start,start+12)):
+			return "دریافت یا بررسی فایل ناموفق بود. دوباره تلاش کن."
 	if DirAccess.rename_absolute(stage,dest)!=OK:
 		return "انتقال نسخهٔ تازه ناموفق بود."
 	return [dest]

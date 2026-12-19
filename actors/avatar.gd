@@ -1,7 +1,7 @@
 extends Node3D
 
 # The source is in a relaxed stance, facing +Z. Apply joint deltas in rest-space axes.
-@onready var rig: Skeleton3D = $Larten/Biped/Skeleton3D
+@onready var rig: Skeleton3D = $Larten/Character/Skeleton3D
 var joints := {}
 var phase := 0.0
 var blend := 0.0
@@ -9,16 +9,18 @@ var clock := 0.0
 var running := 0.0
 var airborne := 0.0
 var landing := 0.0
-var tails := [0.0,0.0]
+@onready var walk: Animation = $Larten/AnimationPlayer.get_animation("InPlace")
+var tracks := {}
+const WALK_STRIDE = 36 * 0.021 * 1.46
 var was_in_air := false
 var shadow: MeshInstance3D
 
 func _ready():
-	for piece in [rig.get_node("Face"),rig.get_node("Body")]:
+	for piece in [rig.get_node("Portrait"),rig.get_node("Costume")]:
 		var source: StandardMaterial3D = piece.mesh.surface_get_material(0)
 		var cloth := ShaderMaterial.new()
 		cloth.shader = preload("res://actors/crepsley/cloth.gdshader")
-		cloth.set_shader_parameter("portrait",piece.name == &"Face")
+		cloth.set_shader_parameter("portrait",piece.name == &"Portrait")
 		cloth.set_shader_parameter("atlas",source.albedo_texture)
 		cloth.set_shader_parameter("normals",source.normal_texture)
 		cloth.set_shader_parameter("surface",source.roughness_texture)
@@ -26,6 +28,12 @@ func _ready():
 	for i in rig.get_bone_count():
 		var axes = rig.get_bone_global_rest(i).basis.get_rotation_quaternion()
 		joints[rig.get_bone_name(i)] = [i, rig.get_bone_rest(i).basis.get_rotation_quaternion()*axes.inverse(), axes]
+	for track in walk.get_track_count():
+		var path := walk.track_get_path(track)
+		if path.get_subname_count() == 1:
+			var index := rig.find_bone(path.get_subname(0))
+			if index >= 0:
+				tracks[track] = index
 	shadow = MeshInstance3D.new()
 	shadow.mesh = PlaneMesh.new()
 	shadow.mesh.size = Vector2(1.05,0.82)
@@ -43,10 +51,11 @@ func turn(bone: String, delta_rotation: Quaternion):
 # The contact segment travels back by exactly the distance covered by the body.
 # The return path eases through the knee lift before the next heel strike.
 func step(distance: float, delta: float, flying := false, vertical := 0.0):
+	rig.reset_bone_poses()
 	clock += delta
 	var speed := distance/maxf(delta,0.00001)
 	running = move_toward(running,smoothstep(1.7,4.15,speed),delta*3.5)
-	var stride := lerpf(1.35,2.52,running)
+	var stride := lerpf(WALK_STRIDE,2.52,running)
 	if not flying:
 		phase = fposmod(phase+distance/stride,1.0)
 	if was_in_air and not flying:
@@ -66,10 +75,10 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 	$Larten.position = Vector3(0.025*sway-0.046*swing*(1.0-running),-dip-compression,0)
 	var lean := 0.008*breathing+gait*(-0.014+0.24*running)+compression*1.6+0.18*airborne
 	var twist := -swing*(0.105+0.1*running)
-	turn("Spine",Quaternion(Vector3.UP,twist*0.4)*Quaternion(Vector3.RIGHT,lean*0.45))
-	turn("Chest",Quaternion(Vector3.UP,twist*0.6)*Quaternion(Vector3.RIGHT,lean*0.55)*Quaternion(Vector3.BACK,-0.058*swing-0.020*sway))
-	turn("Neck",Quaternion(Vector3.UP,-twist*0.48)*Quaternion(Vector3.RIGHT,-lean*0.5+0.137*gait)*Quaternion(Vector3.BACK,-0.119*swing-0.022*sway))
-	turn("Head",Quaternion(Vector3.UP,-twist*0.47)*Quaternion(Vector3.RIGHT,-lean*0.41-0.03-0.137*gait+0.009*gait*sin(phase*TAU*2))*Quaternion(Vector3.BACK,0.098*swing+0.028*sway))
+	turn("DEF-spine.001",Quaternion(Vector3.UP,twist*0.4)*Quaternion(Vector3.RIGHT,lean*0.45))
+	turn("DEF-spine.003",Quaternion(Vector3.UP,twist*0.6)*Quaternion(Vector3.RIGHT,lean*0.55)*Quaternion(Vector3.BACK,-0.058*swing-0.020*sway))
+	turn("DEF-spine.004",Quaternion(Vector3.UP,-twist*0.48)*Quaternion(Vector3.RIGHT,-lean*0.5+0.137*gait)*Quaternion(Vector3.BACK,-0.119*swing-0.022*sway))
+	turn("DEF-spine.006",Quaternion(Vector3.UP,-twist*0.47)*Quaternion(Vector3.RIGHT,-lean*0.41-0.03-0.137*gait+0.009*gait*sin(phase*TAU*2))*Quaternion(Vector3.BACK,0.098*swing+0.028*sway))
 	for side in [-1,1]:
 		var suffix := ".L" if side==1 else ".R"
 		var t := fposmod(phase+(0.5 if side<0 else 0.0),1.0)
@@ -82,28 +91,46 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 		var toe := gait*(push*(0.79+0.02*running)-heel*0.28+arc*0.30*(1-u))+0.26*airborne
 		var lift := arc*(0.072+running*0.24)*(1+0.45*cos(PI*u))
 		lift += push*0.09+heel*0.011
-		var height := 0.7884-dip-lift*blend-compression
+		var height := 0.884-dip-lift*blend-compression
 		var tuck := 1.0-smoothstep(0.0,7.0,-vertical)
 		height = lerpf(height,0.68-(0.30 if side>0 else 0.14)*tuck,airborne)
 		z = lerpf(z*blend-0.014,side*(0.14+0.17*tuck),airborne)
-		var bend := acos(clampf(Vector2(z,height).length()/0.794,0,1))
+		var bend := acos(clampf(Vector2(z,height).length()/0.897,0,1))
 		var thigh := -atan2(z,height)-bend+0.062
 		var shin := -atan2(z,height)+bend-0.100
 		var roll: float = -side*0.137*blend - 0.036*sway + 0.066*swing*(1.0-running)
 		var upper := Quaternion(Vector3.RIGHT,thigh)*Quaternion(Vector3.BACK,roll)
 		var lower := Quaternion(Vector3.RIGHT,shin)*Quaternion(Vector3.BACK,roll*0.77)
-		turn("Thigh"+suffix,upper)
-		turn("Shin"+suffix,upper.inverse()*lower)
-		turn("Foot"+suffix,lower.inverse()*Quaternion(Vector3.RIGHT,toe))
-		turn("Toe"+suffix,Quaternion(Vector3.RIGHT,-toe*0.35))
-		var panel := 0 if side > 0 else 1
-		var target := maxf(thigh*0.84,gait*(0.028+0.432*running)+airborne*0.36)+0.07*gait*sin(t*TAU-0.35)
-		tails[panel] = lerpf(tails[panel],target,1.0-exp(-delta*14.0))
-		turn("Tail"+suffix,Quaternion(Vector3.RIGHT,tails[panel])*Quaternion(Vector3.BACK,side*0.088*gait))
+		turn("DEF-thigh"+suffix,upper)
+		turn("DEF-shin"+suffix,upper.inverse()*lower)
+		turn("DEF-foot"+suffix,lower.inverse()*Quaternion(Vector3.RIGHT,toe))
+		turn("DEF-toe"+suffix,Quaternion(Vector3.RIGHT,-toe*0.35))
 		var drive := cos(t*TAU+0.15)*gait
 		# Bring the leading hand in toward the belt, then open the elbow on the return.
 		var reach_out := (0.074*cos(t*TAU) + 0.035*sin(t*TAU) - 0.060*cos(t*TAU*2) + 0.035)*gait*(1-running)
 		var arm: float = drive*(0.327+0.423*running)+0.09+0.27*running+side*0.59*airborne
-		turn("Arm"+suffix,Quaternion(Vector3.RIGHT,arm)*Quaternion(Vector3.BACK,-side*(0.201-0.017*drive-reach_out-0.12*running-0.44*airborne)))
-		turn("Forearm"+suffix,Quaternion(Vector3.RIGHT,-0.18-1.10*running-0.33*airborne+0.10*drive))
-		turn("Hand"+suffix,Quaternion(Vector3.RIGHT,0.17*drive+0.28*maxf(0,-drive)*(1-running)))
+		turn("DEF-upper_arm"+suffix,Quaternion(Vector3.RIGHT,arm)*Quaternion(Vector3.BACK,-side*(0.201-0.017*drive-reach_out-0.12*running-0.44*airborne)))
+		turn("DEF-forearm"+suffix,Quaternion(Vector3.RIGHT,-0.18-1.10*running-0.33*airborne+0.10*drive))
+		turn("DEF-hand"+suffix,Quaternion(Vector3.RIGHT,0.17*drive+0.28*maxf(0,-drive)*(1-running)))
+
+	# Blend the recorded left-strike stride into procedural idle, sprint and jump.
+	var weight := gait * (1.0-running)
+	$Larten.position *= 1.0-weight
+	if weight <= 0.0:
+		return
+	var frame := 22.0 + phase * 36.0
+	var time := frame / 24.0
+	var seam := smoothstep(55.0,58.0,frame)
+	for track in tracks:
+		var bone: int = tracks[track]
+		match walk.track_get_type(track):
+			Animation.TYPE_ROTATION_3D:
+				var q := walk.rotation_track_interpolate(track,time)
+				if seam > 0:
+					q = q.slerp(walk.rotation_track_interpolate(track,time-1.5),seam)
+				rig.set_bone_pose_rotation(bone,rig.get_bone_pose_rotation(bone).slerp(q,weight))
+			Animation.TYPE_POSITION_3D:
+				var pos := walk.position_track_interpolate(track,time)
+				if seam > 0:
+					pos = pos.lerp(walk.position_track_interpolate(track,time-1.5),seam)
+				rig.set_bone_pose_position(bone,rig.get_bone_pose_position(bone).lerp(pos,weight))

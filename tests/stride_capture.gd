@@ -10,7 +10,7 @@ func capture():
 	var rig: Skeleton3D = body.rig
 	var out = FileAccess.open(OS.get_environment("POSE_PATH"),FileAccess.WRITE)
 	for f in range(-72,36):
-		body.phase = f/36.0-1.0/36
+		body.phase = f/36.0-0.90/24.0/body.WALK_STRIDE
 		body.blend = 1.0
 		body.step(0.90/24,1.0/24)
 		if f < 0: continue
