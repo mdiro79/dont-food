@@ -10,6 +10,13 @@ var running := 0.0
 var airborne := 0.0
 var landing := 0.0
 @onready var walk: Animation = $Larten/AnimationPlayer.get_animation("InPlace")
+const CALM: Animation = preload("res://actors/crepsley/Calm.tres")
+const ALERT: Animation = preload("res://actors/crepsley/Alert.tres")
+var calm_tracks := {}
+var alert_tracks := {}
+var still_time := 0.0
+var alert_time := 0.0
+var alert_weight := 0.0
 const SPRINT: Animation = preload("res://actors/crepsley/Sprint.tres")
 const SPRINT_STRIDE = 4.2 * 21.0 / 24.0
 var walk_tracks := {}
@@ -31,6 +38,8 @@ func _ready():
 	for i in rig.get_bone_count():
 		var axes = rig.get_bone_global_rest(i).basis.get_rotation_quaternion()
 		joints[rig.get_bone_name(i)] = [i, rig.get_bone_rest(i).basis.get_rotation_quaternion()*axes.inverse(), axes]
+	calm_tracks = map_tracks(CALM)
+	alert_tracks = map_tracks(ALERT)
 	walk_tracks = map_tracks(walk)
 	sprint_tracks = map_tracks(SPRINT)
 	shadow = MeshInstance3D.new()
@@ -63,6 +72,14 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 	landing = maxf(0,landing-delta*4.8)
 	airborne = move_toward(airborne,1.0 if flying else 0.0,delta*9)
 	blend = move_toward(blend,clampf(speed/0.88,0,1),delta*8)
+	# After one quiet cycle, look around once, then leave two quiet cycles.
+	still_time = still_time + delta if speed < .04 and not flying else 0.0
+	var look := fposmod(still_time, CALM.length*2.0 + ALERT.length) - CALM.length
+	if look >= 0.0 and look < ALERT.length:
+		alert_time = look
+		alert_weight = smoothstep(0.0,.62,look)*smoothstep(0.0,.62,ALERT.length-look)
+	else:
+		alert_weight = move_toward(alert_weight,0.0,delta*3.0)
 	var gait := blend*(1-airborne)
 	if running == 1.0 and gait == 1.0:
 		$Larten.position = Vector3.ZERO
@@ -118,7 +135,12 @@ func step(distance: float, delta: float, flying := false, vertical := 0.0):
 
 	# Both clips start with left foot contact. Never apply the captured travel
 	# twice: the CharacterBody owns translation and the clips stay in place.
-	$Larten.position *= 1.0-gait
+	var idle := (1.0-airborne)*(1.0-landing)
+	if gait < 1.0 and idle > 0.0:
+		apply_clip(CALM,calm_tracks,fposmod(clock,CALM.length),idle)
+		if alert_weight > 0.0:
+			apply_clip(ALERT,alert_tracks,alert_time,idle*alert_weight)
+	$Larten.position *= (1.0-gait)*(1.0-idle)
 	if gait <= 0.0:
 		return
 	var sprint_weight := gait*running
