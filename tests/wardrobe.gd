@@ -21,6 +21,12 @@ func run():
 	var count := 0
 	for part in [model, rig.get_node("Body")]:
 		model = part
+		var cloth := model.get_surface_override_material(0) as ShaderMaterial
+		if not cloth:
+			return fail("Missing character material")
+		for key in ["atlas", "normals", "surface"]:
+			if not cloth.get_shader_parameter(key) is Texture2D:
+				return fail("Missing %s on %s" % [key,model.name])
 		var bindings: Array[StringName] = []
 		for i in model.skin.get_bind_count():
 			var name := model.skin.get_bind_name(i)

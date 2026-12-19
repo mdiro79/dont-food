@@ -1,0 +1,35 @@
+view,area,before_overlap,after_overlap,before_color_error,after_color_error
+FRONT,Hair,56.5,59.9,49.9,33.3
+FRONT,Face,81.1,84.8,51.1,33.4
+FRONT,Neck & collar,84.8,82.8,48.8,40.2
+FRONT,Shoulders,82.5,80.9,46.4,27.9
+FRONT,Upper arms,84.6,85.9,30.9,20.7
+FRONT,Forearms,73.3,76.1,26.8,18.6
+FRONT,Cuffs,56.4,74.2,37.7,29.3
+FRONT,Hands,36.8,54.2,42.7,35.0
+FRONT,Chest & vest,90.5,89.3,34.1,24.0
+FRONT,Belt,86.9,84.4,32.8,23.2
+FRONT,Pelvis,89.6,88.6,24.4,16.3
+FRONT,Coattails,47.4,55.9,35.0,30.4
+FRONT,Thighs,83.5,81.9,17.0,12.8
+FRONT,Knees,78.4,76.6,16.1,14.8
+FRONT,Boot cuffs,77.3,77.1,21.1,19.7
+FRONT,Shins,71.2,72.3,23.9,21.9
+FRONT,Heel & toe,62.3,61.8,38.7,31.2
+PROFILE,Hair,41.5,44.6,39.5,26.4
+PROFILE,Face,77.0,79.2,38.9,26.4
+PROFILE,Neck & collar,81.9,81.4,39.6,30.3
+PROFILE,Shoulders,90.5,90.1,40.6,25.3
+PROFILE,Upper arms,91.3,91.1,28.8,16.3
+PROFILE,Forearms,87.1,86.7,27.9,16.8
+PROFILE,Cuffs,83.4,82.4,32.2,25.3
+PROFILE,Hands,82.2,81.8,32.9,28.3
+PROFILE,Chest & vest,93.9,93.7,30.5,17.7
+PROFILE,Belt,91.2,90.5,29.1,20.6
+PROFILE,Pelvis,87.8,88.3,35.7,31.1
+PROFILE,Coattails,82.5,84.0,29.0,26.4
+PROFILE,Thighs,73.4,74.7,23.0,22.1
+PROFILE,Knees,65.0,64.8,16.1,17.0
+PROFILE,Boot cuffs,67.8,67.4,24.2,22.1
+PROFILE,Shins,66.2,66.9,19.6,19.0
+PROFILE,Heel & toe,57.6,58.5,22.8,20.2

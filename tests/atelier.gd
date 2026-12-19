@@ -17,9 +17,6 @@ func run():
     e.background_mode=Environment.BG_COLOR
     e.background_color=Color("726460")
     c.environment=e
-    var model=body.rig.get_node("Face")
-    for i in model.mesh.get_surface_count():
-        model.get_surface_override_material(i).shading_mode=BaseMaterial3D.SHADING_MODE_PER_PIXEL
     e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
     e.ambient_light_color=Color("dfddea")
     e.ambient_light_energy=.55

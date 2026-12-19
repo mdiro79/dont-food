@@ -24,3 +24,14 @@ The analyzer centers each torso horizontally, searches the 36 possible phase shi
 | Final lateral foot stabilization | 78.1% | 75.5% |
 
 The final pass favors stable planted feet over peak overlap. Largest remaining error is in the profile boot region (62.6% IoU). Coat panels have independent lag filters. Fingers, hair and facial expression remain part of the static mesh during walking.
+
+## Regional review
+
+Capture the old revision first with output stem /tmp/before and the new revision as /tmp/pose. Preserve both .npy files. Use the same input take and camera.
+
+    python3 tools/stride/regions.py /tmp/before /tmp/pose
+    python3 tools/stride/panels.py /tmp/before /tmp/pose /tmp/Sections
+
+The 34 sheets are local outputs containing source frames. Each has four sampled rows. All 96 frames contribute to scores.csv. Measurements use fixed offsets of 23 and 22 so the phase cannot be refit separately for each joint. The combined silhouette scan instead allows a new phase per view. For the revised model it finds 24 and 22 with overlap of 79.63% and 75.64%. A fixed crop can contain other parts. RGB error is mean absolute difference per channel on common foreground pixels in the simple preview, not a measure of texture resolution. The preview shares the palette function with the game. It does not evaluate the in-engine normal and roughness lighting.
+
+The phase-locked hand window gained 17.4 percentage points head-on. Side heel and toe overlap increased 0.9 points. Front shoulder and knee windows lost 1.6 and 1.8 points. See regional_scores.csv for all tradeoffs.

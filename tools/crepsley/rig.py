@@ -35,8 +35,22 @@ for o in [body,head]:
   weight('Head',h-j);weight('Neck',1-h);weight('Jaw',j)
  else:
   boundary=np.interp(z,[.55,.7,.8,.85,.9,.98,1.04],[.196,.177,.125,.116,.116,.124,.135])
+  # Local, continuous edits to the dressed rest mesh. Keep the rig and UVs intact.
+  # Cup the fingers below each cuff and preserve the wrist anchor.
+  curl=(1-smooth(z,.611,.094))*smooth(x,.205,.03)*smooth(z,.51,.035)
+  X-=np.sign(X)*.011*curl
+  y+=.013*curl
+  # The rear coat points drape lower and flare slightly outside the thighs.
+  hem=smooth(y,.081,.029)*smooth(z,.44,.03)*(1-smooth(z,.60,.16))
+  z-=.023*hem
+  X+=np.sign(X)*.004*hem
+  # A little more leather volume around the toe box and ankle.
+  boot=1-smooth(z,.116,.07)
+  X+=(X-np.sign(X)*.116)*.08*boot
+  y-=.006*boot*smooth(-y,.068,.04)
+  o.data.vertices.foreach_set('co',v);o.data.update()
   arm=smooth(x,boundary,np.interp(z,[.85,.94,1.04],[.018,.04,.08]))*smooth(z,.52,.04)*(1-smooth(z,1.026,.092))
-  leg=1-smooth(z,.635,.114);tail=smooth(z,.442,.034)*smooth(y,.064,.023)*(1-smooth(z,.675,.108))
+  leg=1-smooth(z,.635,.114);tail=smooth(z,.415,.04)*smooth(y,.064,.023)*(1-smooth(z,.675,.108))
   trunk=(1-arm)*(1-leg)*(1-tail)
   spine=smooth(z,.745,.112);ch=smooth(z,.886,.13)
   weight('Hips',trunk*(1-spine));weight('Spine',trunk*(spine-ch));weight('Chest',trunk*ch)

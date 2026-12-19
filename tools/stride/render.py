@@ -41,7 +41,11 @@ void main(){
 }""",
     fragment_shader="""#version 330
 uniform sampler2D skin;in float light;in vec2 tex;out vec4 color;
-void main(){color=vec4(texture(skin,tex).rgb*light,1);}
+uniform bool portrait;
+"""
+    + open("actors/crepsley/palette.gdshaderinc").read()
+    + """
+void main(){color=vec4(tailored_color(texture(skin,tex).rgb,portrait)*light,1);}
 """,
 )
 parts = []
@@ -79,7 +83,8 @@ for row in open(sys.argv[1]):
     for side in range(2):
         ctx.viewport = (side * 640, 0, 640, 720)
         prog["side"] = side
-        for vao, t in parts:
+        for index, (vao, t) in enumerate(parts):
+            prog["portrait"] = bool(index)
             t.use()
             vao.render()
     out.append(np.frombuffer(fbo.read(), np.uint8).reshape(720, 1280, 3)[::-1])
