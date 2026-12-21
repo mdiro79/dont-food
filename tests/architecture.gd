@@ -32,8 +32,10 @@ func _initialize():
 	assert(w.model.removed.size()==0)
 	var pos=w.player.global_position
 	w.visit()
-	assert(w.player.global_position.distance_to(pos)>100)
-	w.leave_visit()
+	assert(w.site.global_position.is_equal_approx(Vector3(15,.084,-7)))
+	w.hold()
+	w.editor()
+	w.preview()
 	assert(w.player.global_position.is_equal_approx(pos))
 	w.site.excavate(Vector2i(-4,2))
 	for i in 10:w.site._physics_process(.3)

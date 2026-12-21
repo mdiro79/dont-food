@@ -8,7 +8,7 @@ var ground={}
 var crew=[]
 var rubble=[]
 var clock=0.0
-var bearing=0.51
+var bearing=1.24
 var pitch=.58
 var radius=17.0
 var focus=Vector3(0,1,0)
@@ -77,7 +77,7 @@ func _ready():
 
 	cam.fov=49
 	cam.far=75
-	cam.cull_mask=8
+	cam.cull_mask=1048575
 	var sky=Environment.new()
 	sky.background_mode=Environment.BG_COLOR
 	sky.background_color=Color("2e3948")
@@ -97,6 +97,13 @@ func _ready():
 	sun.shadow_caster_mask=8
 	for x in range(-10,10):
 		for z in range(-10,10): tile(Vector2i(x,z))
+	# Extend the earth past the retaining walls without covering the dig grid.
+	for side in [-1,1]:
+		box(self,Vector3(10,-.56,side*25),Vector3(40,1,30),"earth")
+		for index in 10:
+			box(self,Vector3(-9+index*2,.77,side*10.15),Vector3(.46,1.58,.48),"stone")
+			box(self,Vector3(-9+index*2,1.6,side*10.15),Vector3(.56,.13,.56),"504e50")
+	box(self,Vector3(20,-.56,0),Vector3(20,1,20),"earth")
 	for i in 12:
 		box(self,Vector3(-8+i*.75,.25,9),Vector3(.66,.5,.75),"stone")
 	for i in 6:
@@ -227,7 +234,7 @@ func fracture(i,reason):
 		r.add_child(col)
 		var visual=box(r,Vector3.ZERO,dims*.96,"stone" if not p.kind in ["Beam","Deck"] else "805135")
 		visual.get_child(0).layers=8
-		r.collision_layer=4
+		r.collision_layer=5
 		r.collision_mask=5
 		r.contact_monitor=true
 		r.max_contacts_reported=3

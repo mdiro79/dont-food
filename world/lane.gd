@@ -223,8 +223,22 @@ func _ready():
 		if p!=lamps[0]: barrier(Vector3(p.x,1.4,p.z),Vector3(.32,2.8,.32))
 	for side in [-1,1]:
 		for i in 9:
-			facade(side,14-i*6,rng.randi_range(7,12))
-		barrier(Vector3(side*5,5,-10),Vector3(.54,10,54))
+			var height=rng.randi_range(7,12)
+			if side==1 and i in [2,3,4,5]:
+				continue
+			facade(side,14-i*6,height)
+		if side<0:
+			barrier(Vector3(side*5,5,-10),Vector3(.54,10,54))
+		else:
+			# Open the east frontage between Z -17 and +3, flush with the pavement.
+			for z in [-27,10]:
+				var length=20 if z<0 else 14
+				barrier(Vector3(5,5,z),Vector3(.54,10,length))
+			for z in [-17.15,3.15]:
+				box(Vector3(15,.66,z),Vector3(20,1.32,.30),TRIM)
+				barrier(Vector3(15,.66,z),Vector3(20,1.32,.30))
+			box(Vector3(25.15,.66,-7),Vector3(.30,1.32,20),TRIM)
+			barrier(Vector3(25.15,.66,-7),Vector3(.30,1.32,20))
 		# Sloped collision strip bridges the curb without catching the capsule.
 		barrier(Vector3(side*3.82,.042,-10),Vector3(1.78,.084,54))
 		barrier(Vector3(side*2.8,-.012,-10),Vector3(.32,.102,54),side*.29)

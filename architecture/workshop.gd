@@ -23,11 +23,7 @@ var paper=MeshInstance3D.new()
 var page=SubViewport.new()
 var print_view=Draft.new()
 var previous_camera
-var player_pose
-var rig_pose
-var arm_pose
-var saved_velocity
-var saved_env
+var motion
 var confirm=ConfirmationDialog.new()
 var pending=Callable()
 var choice={}
@@ -84,6 +80,17 @@ func _ready():
 	desk.hide()
 	if FileAccess.file_exists(PATH):restore()
 	review()
+	call_deferred("open_frontage")
+
+func open_frontage():
+	if site:return
+	site=Site.new()
+	site.model=model
+	site.position=Vector3(15,.084,-7)
+	get_parent().add_child(site)
+	site.changed.connect(status)
+	site.pile.visible=model.committed
+	site.closed=not model.committed
 
 func panel(color):
 	var s=StyleBoxFlat.new()
@@ -174,7 +181,7 @@ func setup_table():
 	heading(bottom,"  MMB pan   ·   RMB cancel")
 	heading(site_bar," SITE  ")
 	button(site_bar,"Plan",editor)
-	button(site_bar,"Visit",visit)
+	button(site_bar,"Street",visit)
 	for action in ["Inspect","Dig","Fill","Break"]:
 		follow_buttons.append(button(site_bar,action,choose.bind(action)))
 	button(site_bar,"Stress",func():
@@ -259,8 +266,6 @@ func review():
 
 func setup_paper():
 	player.get_node("Body").add_child(guide)
-	guide.position=Vector3(.205,1.77,.075)
-	guide.basis=Basis.looking_at(Vector3(0,1.41,-.43)-guide.position)
 	guide.fov=64
 	add_child(page)
 	page.size=Vector2i(1024,640)
@@ -275,39 +280,30 @@ func setup_paper():
 	paper.rotation.x=-.83
 	paper.mesh=QuadMesh.new()
 	paper.mesh.size=Vector2(.755,.472)
-	var m=StandardMaterial3D.new()
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_texture=page.get_texture()
-	m.cull_mode=BaseMaterial3D.CULL_DISABLED
+	paper.mesh.subdivide_width=7
+	var m=ShaderMaterial.new()
+	m.shader=preload("res://architecture/fold.gdshader")
+	m.set_shader_parameter("plan",page.get_texture())
 	paper.material_override=m
 	paper.hide()
 
 func hold():
 	held_clock=0.
-	player_pose=player.global_transform
-	rig_pose=player.get_node("Rig").transform
-	arm_pose=player.arm.transform
-	saved_velocity=player.velocity
-	saved_env=get_viewport().get_camera_3d().environment
 	previous_camera=get_viewport().get_camera_3d()
+	guide.position=Vector3(.205,1.77,.075)
+	guide.basis=Basis.looking_at(Vector3(0,1.41,-.43)-guide.position)
+	motion=preload("res://architecture/map_motion.gd").new()
+	motion.begin(previous_camera,guide,player.get_node("Body"))
 	player.process_mode=Node.PROCESS_MODE_DISABLED
 	var body=player.get_node("Body")
 	body.show()
-	body.rig.reset_bone_poses()
-	body.get_node("Larten").position=Vector3.ZERO
-	for side in [".L",".R"]:
-		body.turn("DEF-upper_arm"+side,Quaternion(Vector3.RIGHT,-.65))
-		body.turn("DEF-forearm"+side,Quaternion(Vector3.RIGHT,-.96))
-	body.turn("DEF-spine.006",Quaternion(Vector3.RIGHT,.47))
+	motion.sample(body,guide,paper)
 	print_view.model=model
 	print_view.queue_redraw()
 	page.render_target_update_mode=SubViewport.UPDATE_ONCE
-	paper.show()
-	paper.scale.x=.08
-	create_tween().tween_property(paper,"scale:x",1.,.34)
 	guide.current=true
 	switch("paper")
-	say("E   /   Inspect plan                         Esc   /   Put away")
+	say("E   /   Skip to plan                         Esc   /   Put away")
 
 func switch(next):
 	mode=next
@@ -316,15 +312,20 @@ func switch(next):
 	for n in [backing,draft,bar,bottom,stats,tools]:n.visible=mode=="editor"
 	site_bar.visible=mode=="site"
 	if site:
-		site.visible=mode=="site"
-		site.closed=mode!="site" and not (mode=="closed" and model.committed and model.built<site.pieces.size())
-		site.process_mode=Node.PROCESS_MODE_INHERIT if not site.closed else Node.PROCESS_MODE_DISABLED
+		site.pile.visible=model.committed or mode=="site"
+		site.closed=mode!="site" and not model.committed
+		if mode=="closed":
+			site.layer=3
+			site.open_top=false
+			site.stress=false
+			site.refresh()
 	if mode!="paper":paper.hide()
 	guide.cull_mask=0 if mode=="editor" else 1048575
 	if mode in ["site","editor"]:player.get_node("Body").hide()
 	else:player.get_node("Body").show()
 
 func close():
+	open_frontage()
 	if model.committed:save_project()
 	switch("closed")
 	previous_camera.current=true
@@ -342,12 +343,7 @@ func preview():
 	if site and not model.committed:
 		site.free()
 		site=null
-	if not site:
-		site=Site.new()
-		site.model=model
-		site.position=Vector3(500,0,500)
-		get_parent().add_child(site)
-		site.changed.connect(status)
+	open_frontage()
 	switch("site")
 	site.cam.current=true
 	choose(site.tool)
@@ -453,51 +449,23 @@ func restore():
 	review()
 
 func visit():
-	if not model.committed:
-		say("Approve construction before visiting")
-		return
-	site.layer=3
-	site.open_top=false
-	site.refresh()
-	mode="visit"
-	site_bar.hide()
-	previous_camera.environment=site.cam.environment
-	previous_camera.current=true
-	player.global_position=site.global_position+Vector3(0,.35,9.45)
-	player.get_node("Rig").rotation.y=0
-	player.get_node("Body").show()
-	player.velocity=Vector3.ZERO
-	player.process_mode=Node.PROCESS_MODE_INHERIT
-	say("WASD   Walk the site     ·     B   Return to works")
-
-func leave_visit():
-	player.process_mode=Node.PROCESS_MODE_DISABLED
-	player.global_transform=player_pose
-	player.get_node("Rig").transform=rig_pose
-	player.arm.transform=arm_pose
-	player.velocity=saved_velocity
-	previous_camera.environment=saved_env
-	preview()
+	close()
 
 func _process(_delta):
-	if site and model.committed and mode=="closed" and not site.closed:
+	if mode=="paper":
+		motion.elapsed+=_delta
+		motion.sample(player.get_node("Body"),guide,paper)
+		if motion.elapsed>=motion.END:
+			editor()
+	if site and model.committed and mode=="closed" and model.built<site.pieces.size():
 		held_clock+=_delta
 		if held_clock>=20.:
 			held_clock=0.
 			save_project()
-	if mode=="visit" and (player.global_position-site.global_position).length()>16:
-		leave_visit()
 
 func _input(e):
 	if confirm.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if mode=="visit":
-			if e.keycode in [KEY_ESCAPE,KEY_B,KEY_R]:
-				leave_visit()
-				get_viewport().set_input_as_handled()
-			elif e.keycode==KEY_F2:
-				get_viewport().set_input_as_handled()
-			return
 		if mode=="closed":
 			if e.physical_keycode==KEY_B or e.keycode==KEY_B:
 				hold()
