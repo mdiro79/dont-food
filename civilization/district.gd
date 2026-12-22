@@ -6,6 +6,8 @@ const POSITIONS = [Vector3(-3.85, 0.1, 8), Vector3(-3.85, 0.1, -14)]
 const DESKS = ["Ravenhurst market", "Millbank freight desk"]
 
 var simulation := Settlement.new()
+var frontier = preload("res://frontier/logistics.gd").new()
+var world_button: Button
 var clock = preload("res://world/world_clock.gd").new()
 var saves = Save.new()
 var nearby := -1
@@ -41,6 +43,8 @@ func _ready() -> void:
 	bar.add_child(prompt)
 	prompt.focus_mode = Control.FOCUS_NONE
 	prompt.pressed.connect(toggle_market)
+	world_button = button(bar, "G / World gate", enter_world)
+	world_button.hide()
 
 	add_child(panel)
 	panel.position = Vector2(16, 88)
@@ -91,6 +95,7 @@ func _physics_process(delta: float) -> void:
 			if player.position.distance_to(POSITIONS[i]) <= 2.2:
 				nearby = i
 				break
+	world_button.visible = available and nearby == 0
 	prompt.visible = nearby >= 0
 	if prompt.visible:
 		prompt.text = "E / " + DESKS[nearby]
@@ -104,6 +109,8 @@ func _input(event: InputEvent) -> void:
 		toggle_market()
 	elif event is InputEventKey and event.keycode == KEY_ESCAPE and current >= 0:
 		close_market()
+	elif event is InputEventKey and event.keycode == KEY_G and nearby == 0:
+		enter_world()
 	elif event is InputEventKey and event.keycode == KEY_F5:
 		save_progress()
 	elif event is InputEventKey and event.keycode == KEY_F9:
@@ -113,6 +120,7 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func on_tick() -> void:
+	frontier.advance(clock.minute)
 	if clock.minute % 60 == 0:
 		simulation.step()
 		refresh()
@@ -170,7 +178,7 @@ func work_shift() -> void:
 
 func snapshot() -> Dictionary:
 	return {"version": Save.VERSION, "region": "ravenhurst", "actor": "larten",
-		"minute": clock.minute, "settlement": simulation.snapshot()}
+		"minute": clock.minute, "settlement": simulation.snapshot(), "frontier": frontier.snapshot()}
 
 func save_progress() -> void:
 	show_feedback("District saved." if saves.save(snapshot()) else "District save failed.")
@@ -183,6 +191,8 @@ func load_progress() -> void:
 	clock.minute = int(data.minute)
 	clock.remainder = 0.0
 	simulation.restore(data.settlement)
+	frontier = preload("res://frontier/logistics.gd").new()
+	frontier.restore(data.get("frontier", {}))
 	refresh()
 	show_feedback("District restored.")
 
@@ -190,3 +200,9 @@ func show_feedback(message: String) -> void:
 	status.text = message
 	if current < 0:
 		state_label.text += "  ·  " + message
+
+func enter_world() -> void:
+	if not saves.save(snapshot()):
+		show_feedback("Could not save before leaving the district.")
+		return
+	get_tree().change_scene_to_file("res://frontier/frontier.tscn")

@@ -74,4 +74,6 @@ func valid(d: Dictionary) -> bool:
 	for entry in history:
 		if not entry is String:
 			return false
+	if d.has("frontier") and not preload("res://frontier/validation.gd").valid(d.frontier, int(d.minute)):
+		return false
 	return true

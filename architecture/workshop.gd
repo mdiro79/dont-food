@@ -83,7 +83,7 @@ func _ready():
 	call_deferred("open_frontage")
 
 func open_frontage():
-	if site:return
+	if site or not is_inside_tree():return
 	site=Site.new()
 	site.model=model
 	site.position=Vector3(15,.084,-7)
