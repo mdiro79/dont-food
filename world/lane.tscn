@@ -2,6 +2,7 @@
 [ext_resource type="Script" path="res://architecture/workshop.gd" id="3"]
 [ext_resource type="Script" path="res://world/lane.gd" id="1"]
 [ext_resource type="PackedScene" path="res://actors/player.tscn" id="2"]
+[ext_resource type="Script" path="res://civilization/district.gd" id="4"]
 [node name="LowerDistrict" type="StaticBody3D"]
 script=ExtResource("1")
 [node name="Player" parent="." instance=ExtResource("2")]
@@ -10,3 +11,6 @@ weighted_motion=true
 
 [node name="Workshop" type="CanvasLayer" parent="."]
 script=ExtResource("3")
+
+[node name="Civilization" type="CanvasLayer" parent="."]
+script=ExtResource("4")
