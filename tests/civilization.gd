@@ -110,7 +110,12 @@ func _initialize() -> void:
 	district.rows[0].get_parent().get_child(1).pressed.emit()
 	if not expect(district.simulation.player.stock.grain == 1, "Buy button must execute the stock and cash transfer"):
 		return
+	# The brick-lane workshop now opens only within its construction lot.
+	player.global_position = workshop.LOT + Vector3.UP * 0.1
 	workshop.hold()
+	if not expect(workshop.mode == "paper" and not district.market_controls_available(),
+		"Opening the workshop must disable market controls"):
+		return
 	await physics_frame
 	await physics_frame
 	if not expect(not district.panel.visible, "Existing workshop must take priority over the market"):
