@@ -21,6 +21,7 @@ void vertex() {
 		float incidence=.33+.67*max(0.,dot(normal,normalize(d)));
 		light+=vec3(1.,.61,.26)*falloff*falloff*incidence*5.65/(1.9+r);
 	}
+	light*=COLOR.rgb;
 	light*=mix(.48,1.,smoothstep(.07,.96,p.y));
 }
 void fragment(){

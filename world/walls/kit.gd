@@ -14,7 +14,6 @@ var panel_mesh: ArrayMesh
 var pier_mesh: ArrayMesh
 var gable_mesh: ArrayMesh
 var apron_mesh: ArrayMesh
-var plain_meshes = {}
 
 func setup(lamps):
 	for tex in [HOUSE,PANEL,PIER,STONE]:
@@ -22,7 +21,7 @@ func setup(lamps):
 		mat.shader=SHADER
 		mat.set_shader_parameter("sheet",tex)
 		mat.set_shader_parameter("lamps",PackedVector3Array(lamps))
-		mat.set_shader_parameter("relief",.029 if tex==STONE else .011)
+		mat.set_shader_parameter("relief",.0 if tex==STONE else .011)
 		mat.set_shader_parameter("is_house",tex==HOUSE)
 		materials[tex]=mat
 	house_mesh=elevation(HOUSE,Rect2(156,76,448,617),5.44,7.5)
@@ -114,24 +113,9 @@ func place(mesh,side,z,y,offset):
 	add_child(piece)
 
 func plain(side,z,y,h):
-	if not plain_meshes.has(h):
-		var plane=PlaneMesh.new()
-		plane.orientation=PlaneMesh.FACE_Z
-		plane.size=Vector2(6,h)
-		plane.subdivide_width=191
-		plane.subdivide_depth=int(h*32)
-		plane.material=materials[STONE]
-		# Map about 3 m per full stone repeat, irrespective of building height.
-		var arrays=plane.get_mesh_arrays()
-		var uv=arrays[Mesh.ARRAY_TEX_UV]
-		for i in uv.size():
-			uv[i]*=Vector2(2,h/3.)
-		arrays[Mesh.ARRAY_TEX_UV]=uv
-		var mesh=ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-		mesh.surface_set_material(0,materials[STONE])
-		plain_meshes[h]=mesh
-	place(plain_meshes[h],side,z,y+h*.5,0)
+	var instance=preload("res://world/walls/courses.gd").dress(self,6.,h,Vector3(side*4.84,y+h*.5,z),-side*PI/2)
+	instance.visibility_range_end=0
+	instance.material_override=materials[STONE]
 
 func gable():
 	var st=SurfaceTool.new()

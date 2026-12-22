@@ -76,7 +76,12 @@ func setup_city():
 		if n is WorldEnvironment:env=n.environment
 	sun=DirectionalLight3D.new()
 	add_child(sun)
-	sun.light_cull_mask=1
+	sun.light_cull_mask=1|8
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=47
+	sun.shadow_bias=.046
+	sun.shadow_normal_bias=.85
+	sun.light_color=Color("ffdbad")
 	rain=CPUParticles3D.new()
 	add_child(rain)
 	rain.amount=450
@@ -104,7 +109,7 @@ func climate():
 	var snowy=weather=="Snow"
 	var wet_ground=weather in ["Storm","Rain"]
 	material("ac9a84").roughness=.18 if wet_ground else .86
-	material("63734d").albedo_color=Color("d9e2ed" if snowy else ["63734d","78914b","ac7546","829196"][season])
+	material("63734d").set_shader_parameter("season_tint",Color("d9e2ed" if snowy else ["63734d","78914b","ac7546","829196"][season]))
 	rain.emitting=wet_ground or snowy
 	rain.mesh.size=Vector3.ONE*.065 if snowy else Vector3(.014,.24,.014)
 	rain.gravity=Vector3(1,-4 if snowy else -17,0)
@@ -343,12 +348,13 @@ func _process(dt):
 	var angle=(clock.minute%1440)/1440.*TAU
 	var light=clampf(-cos(angle)*1.6,0,1)
 	sky_motion(pos,phase,angle,light,weather,station in NAMES)
-	sun.rotation=Vector3(PI/2-angle,-.6,0)
-	sun.light_energy=light*.85
+	sun.rotation=Vector3(-.09-light*.91,angle-.68,0)
+	sun.light_energy=light*1.24
 	if env:
-		env.ambient_light_energy=.39+light*.64
-		env.sky.sky_material.sky_top_color=Color("0c1226").lerp(Color("648cb3"),light)
-		env.sky.sky_material.sky_horizon_color=Color("273147").lerp(Color("d0c3ac"),light)
+		env.ambient_light_energy=.39+light*.39
+		env.sky.sky_material.set_shader_parameter("daylight",light)
+		env.sky.sky_material.set_shader_parameter("sun_axis",sun.global_basis.z)
+		env.sky.sky_material.set_shader_parameter("storm",1. if weather=="Storm" else (.6 if weather in ["Rain","Fog","Snow"] else 0.))
 	for l in lamps:l.material_override=material("ffbf67" if light<.4 else "948777")
 	rain.position=pos+Vector3.UP*6
 	rain.visible=not station in NAMES

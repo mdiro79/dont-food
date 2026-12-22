@@ -78,16 +78,7 @@ func _ready():
 	paths.default_compute_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	paths.default_estimate_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	paths.update()
-	var sun=DirectionalLight3D.new()
-	add_child(sun)
-	sun.rotation=Vector3(-.94,-.66,0)
-	sun.light_color=Color("ffe0b9")
-	sun.light_energy=.68
-	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=54
-	sun.layers=8
-	sun.light_cull_mask=8
-	sun.shadow_caster_mask=8
+	# District sunlight is shared by every lot on layer 8.
 	for x in range(-10,10):
 		for z in range(-10,10): tile(Vector2i(x,z))
 	# Extend the earth past the retaining walls without covering the dig grid.
@@ -103,11 +94,15 @@ func _ready():
 	for i in 3:
 		for j in 5:
 			racks.append(box(self,Vector3(i*2-2,.16+j*.29,9.15),Vector3(1.63,.26,.45),"stone" if i!=2 else "885432"))
+	preload("res://world/details.gd").add(self,"depot")
+	for x in [-3,3]:
+		box(self,Vector3(x,1.83,8.75),Vector3(.26,.35,.26),"ffc05e")
 	var sign=Label3D.new()
 	add_child(sign)
 	sign.text="MATERIALS"
-	sign.font_size=68
-	sign.position=Vector3(0,2.10,9.28)
+	box(self,Vector3(0,2.035,8.52),Vector3(1.83,.4,.09),"472e21")
+	sign.font_size=56
+	sign.position=Vector3(0,2.035,8.445)
 	sign.rotation.y=PI
 	for i in 3: crew.append(worker(i))
 	rebuild()
@@ -117,25 +112,19 @@ func worker(i):
 	var w=Node3D.new()
 	add_child(w)
 	w.position=Vector3(-2+i*2,0,6)
-	var shirt=["ae5d33","315064","93682d"][i]
-	box(w,Vector3(0,1.02,0),Vector3(.4,.60,.27),shirt)
-	box(w,Vector3(0,.84,0),Vector3(.43,.11,.29),"403027")
-	box(w,Vector3(0,1.48,0),Vector3(.255,.31,.25),"c68c62")
-	box(w,Vector3(0,1.64,0),Vector3(.37,.105,.36),"43302a")
+	var art=preload("res://world/details.gd")
+	art.add(w,"torso",Vector3.ZERO,i)
+	var limbs=[]
 	for s in [-1,1]:
-		var leg=Node3D.new()
-		w.add_child(leg)
-		leg.position=Vector3(.11*s,.78,0)
-		box(leg,Vector3(0,-.38,0),Vector3(.17,.7,.21),"433b38")
-		box(leg,Vector3(0,-.7,.04),Vector3(.18,.15,.29),"2e2420")
-		var arm=Node3D.new()
-		w.add_child(arm)
-		arm.position=Vector3(.27*s,1.25,0)
-		box(arm,Vector3(0,-.19,0),Vector3(.14,.41,.17),shirt)
-		box(arm,Vector3(0,-.38,.13),Vector3(.13,.14,.33),"c68c62")
+		var leg=art.add(w,"boot",Vector3(.112*s,.77,0))
+		var arm=art.add(w,"sleeve",Vector3(.278*s,1.258,0),i)
+		var hammer=Node3D.new()
+		arm.add_child(hammer)
 		if s==1:
-			box(arm,Vector3(0,-.22,.31),Vector3(.04,.44,.04),"63452c")
-			box(arm,Vector3(0,0,.31),Vector3(.09,.09,.21),"45444a")
+			box(hammer,Vector3(0,-.29,.161),Vector3(.04,.44,.04),"63452c")
+			box(hammer,Vector3(0,-.10,.161),Vector3(.09,.09,.21),"45444a")
+		limbs.append([leg,arm,hammer])
+	w.set_meta("limbs",limbs)
 	var load_mesh=box(w,Vector3(0,1.04,.36),Vector3(.54,.24,.31),"stone")
 	load_mesh.hide()
 	cargo.append(load_mesh)
@@ -163,6 +152,10 @@ func rebuild():
 func draw_part(p):
 	var real=p.id<model.built
 	var obj=box(pile,p.at,p.size,"stone",true)
+	if p.kind in ["Wall","Post","Sill","Lintel"]:
+		for side in [-1,1]:
+			var face=preload("res://world/walls/courses.gd").dress(obj.get_child(0),p.size.x,p.size.y,Vector3(0,0,side*(p.size.z*.5+.001)),PI if side<0 else 0.,false)
+			face.layers=8
 	obj.rotation.y=p.yaw
 	obj.set_meta("part",p.id)
 	if p.kind=="Stair":
@@ -349,8 +342,10 @@ func _physics_process(dt):
 			if job.phase!="done":finished=false
 		for k in 2:
 			var stride=.48*sin(clock*9+PI*k) if walking else 0.
-			w.get_child(4+2*k).rotation.x=stride
-			w.get_child(5+2*k).rotation.x=-1.0 if cargo[i].visible else (-1.35+.65*sin(clock*10) if job.phase=="work" else -.35+stride)
+			var limb=w.get_meta("limbs")[k]
+			limb[0].rotation.x=stride
+			limb[2].visible=job.phase=="work"
+			limb[1].rotation.x=-1.0 if cargo[i].visible else (-1.35+.65*sin(clock*10) if job.phase=="work" else -.35+stride)
 	if finished and count>0:
 		model.built+=count
 		jobs.clear()

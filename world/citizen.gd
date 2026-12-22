@@ -29,6 +29,7 @@ var facing=0.
 var avatar
 var parcel
 var legs=[]
+var arms=[]
 var tool
 var last_help=-1
 var last_gossip=0
@@ -46,15 +47,11 @@ func setup(i,map):
 	fatigue=i%20
 	social=(i*19)%72
 	avatar=map.node(map,Vector3.ZERO)
-	var cloth=["844930","486060","936735","45516a","5b3547","484136"][i%6]
-	map.shape(avatar,Vector3(0,1.04,0),Vector3(.58,.8,.42),cloth,false,8,.78)
-	map.shape(avatar,Vector3(0,1.6,0),Vector3(.35,.38,.34),"b7805d",false,9,.89)
-	map.shape(avatar,Vector3(0,1.82,0),Vector3(.44,.16,.46),cloth,false,8,.7)
+	var art=preload("res://world/details.gd")
+	art.add(avatar,"torso",Vector3.ZERO,i%6)
 	for s in [-1,1]:
-		var leg=map.node(avatar,Vector3(.14*s,.73,0))
-		map.shape(leg,Vector3(0,-.35,0),Vector3(.18,.7,.21),"332f36")
-		legs.append(leg)
-		map.shape(avatar,Vector3(.31*s,1.04,0),Vector3(.14,.6,.18),cloth,false,6)
+		legs.append(art.add(avatar,"boot",Vector3(.113*s,.77,0)))
+		arms.append(art.add(avatar,"sleeve",Vector3(.28*s,1.26,0),i%6))
 	parcel=map.shape(avatar,Vector3(0,1,.41),Vector3(.62,.44,.49),map.timber)
 	tool=map.node(avatar,Vector3(.32,1.1,.2))
 	map.shape(tool,Vector3(0,.27,0),Vector3(.06,.55,.06),map.timber)
@@ -199,6 +196,9 @@ func advance(dt,player_pos):
 	if tool.visible:tool.rotation.x=.8+.75*sin(Time.get_ticks_msec()*.008)
 	legs[0].rotation.x=.52*sin(gait) if moving else 0.
 	legs[1].rotation.x=-legs[0].rotation.x
+	for k in 2:
+		arms[k].rotation.x=-.96 if parcel.visible and not cart else -.13-legs[k].rotation.x
+	if tool.visible:arms[1].rotation.x=-tool.rotation.x
 
 func snapshot():
 	return [pos,hunger,fatigue,social,trust,memory,appointment,carried,last_help,earnings,next_work,sent_day]

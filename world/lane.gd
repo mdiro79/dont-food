@@ -183,21 +183,15 @@ func lamp_post(p):
 func lantern(p,halo):
 	if p!=lamps[0]:
 		lamp_post(p)
-	var s=Sprite3D.new()
-	add_child(s)
-	s.position=p+Vector3(.18 if p.x<0 else -.18,0,.2)
-	s.texture=halo
-	s.pixel_size=.031
-	s.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	s.modulate=Color(1,.58,.21)
-	var mat=StandardMaterial3D.new()
-	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
-	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_texture=halo
-	mat.albedo_color=s.modulate
-	mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
-	s.material_override=mat
+	# Sprite3D handles texture alpha directly, including oblique billboards.
+	var glow=Sprite3D.new()
+	add_child(glow)
+	glow.position=p+Vector3(.18 if p.x<0 else -.18,0,.2)
+	glow.texture=halo
+	glow.pixel_size=.018
+	glow.modulate=Color(1,.62,.22,.52)
+	glow.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	glow.shaded=false
 	var light=OmniLight3D.new()
 	add_child(light)
 	light.position=p
@@ -309,10 +303,8 @@ func _ready():
 	var env=Environment.new()
 	env.background_mode=Environment.BG_SKY
 	env.sky=Sky.new()
-	var dusk=ProceduralSkyMaterial.new()
-	dusk.sky_top_color=Color("111934")
-	dusk.sky_horizon_color=Color("41749a")
-	dusk.sky_curve=.35
+	var dusk=ShaderMaterial.new()
+	dusk.shader=preload("res://world/sky.gdshader")
 	env.sky.sky_material=dusk
 	env.fog_sky_affect=.1
 	env.background_color=Color("264164")

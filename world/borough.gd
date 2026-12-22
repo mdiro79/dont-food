@@ -3,6 +3,8 @@ extends Node3D
 const NAMES=["Market","Forge","Joiner","Kiln","Warehouse","Tavern","Home","Library","Town Hall","Chapel","Stable","Castle"]
 const PLOTS=[Vector3(15,.084,-7),Vector3(-65,.084,-9),Vector3(65,.084,-9),Vector3(-65,.084,50),Vector3(65,.084,50)]
 const NORTH=-165
+const Details=preload("res://world/details.gd")
+const Courses=preload("res://world/walls/courses.gd")
 var sites={}
 var towns={}
 var regions={}
@@ -31,12 +33,21 @@ var timber="654431"
 
 func material(col):
 	if mats.has(col):return mats[col]
+	if col in ["366480","6594a8"]:
+		var ripples=ShaderMaterial.new()
+		ripples.shader=preload("res://world/water.gdshader")
+		mats[col]=ripples
+		return ripples
+	if col=="63734d":
+		var grass=ShaderMaterial.new()
+		grass.shader=preload("res://world/meadow.gdshader")
+		grass.set_shader_parameter("dirt",preload("res://architecture/earth.png"))
+		mats[col]=grass
+		return grass
 	var m=StandardMaterial3D.new()
 	m.albedo_color=Color(col)
 	if col in [wall,"958779","685e59","948777"]:
 		m.albedo_texture=preload("res://architecture/stone.png")
-	elif col=="63734d":
-		m.albedo_texture=preload("res://architecture/earth.png")
 	elif col=="ac9a84":
 		m.albedo_texture=preload("res://world/setts.jpg")
 	if m.albedo_texture:
@@ -45,7 +56,7 @@ func material(col):
 		m.uv1_scale=Vector3.ONE*.26
 	if col=="ffbf67":
 		m.emission_enabled=true
-		m.emission=Color("f69834")
+		m.emission=Color("b06320")*.62
 	mats[col]=m
 	return m
 
@@ -124,6 +135,13 @@ func terrain():
 			shape(self,Vector3(a*5,10,sign*150),Vector3(4,4,5),slate,false,8,.01)
 		for edge in [-1,1]:
 			shape(self,Vector3(sign*252,.46,NORTH+edge*8),Vector3(496,1,.6),wall,true)
+		for i in 17:
+			shape(self,Vector3(sign*4,.96,NORTH+i-8),Vector3(.62,.19,.975),"958779")
+			if i%8==0:
+				shape(self,Vector3(sign*4,.66,NORTH+i-8),Vector3(.86,1.5,.86),wall,true)
+				Details.add(self,"lamp",Vector3(sign*4,1.4,NORTH+i-8))
+				lamps.append(shape(self,Vector3(sign*4,4.75,NORTH+i-8),Vector3(.45,.65,.45),"ffbf67",false,6,.75))
+		Courses.dress(self,16,.91,Vector3(sign*3.799,.46,NORTH),-sign*PI*.5)
 		shape(self,Vector3(sign*4,.43,NORTH),Vector3(.4,.96,16),wall,true)
 	water=shape(self,Vector3(0,-.52,NORTH),Vector3(1000,.2,16),"366480")
 	shape(self,Vector3(0,-.3,NORTH),Vector3(8,.6,16),wall,true)
@@ -142,14 +160,22 @@ func terrain():
 	shape(self,Vector3(0,.35,-55),Vector3(5,.72,5),wall,true,16)
 	shape(self,Vector3(0,.73,-55),Vector3(4.6,.08,4.6),"366480",false,16)
 	shape(self,Vector3(0,1.8,-55),Vector3(.8,2.4,.8),wall,true,8)
-	shape(self,Vector3(0,3.2,-55),Vector3(1.3,1.3,1.3),"aa8453",false,6,.2)
+	Details.add(self,"fountain",Vector3(0,0,-55))
+	for tier in [[1.82,1.47,1.07],[2.76,.92,.94]]:
+		shape(self,Vector3(0,tier[0],-55),Vector3(tier[1]*2,.064,tier[1]*2),"366480",false,24)
+		for k in 16:
+			var v=Vector3(sin(k*PI/8),0,cos(k*PI/8))
+			shape(self,v*(tier[1]+.025)+Vector3(0,tier[0]-tier[2]*.5,-55),Vector3(.054,tier[2]+.03,.054),"366480",false,6,.52)
 	for x in [-46,46,-18,18]:
 		for z in [-49,-61,24,30]:
 			shape(self,Vector3(x,1.6,z),Vector3(.14,3.2,.14),slate)
+			Details.add(self,"lamp",Vector3(x,0,z))
 			lamps.append(shape(self,Vector3(x,3.35,z),Vector3(.45,.65,.45),"ffbf67",false,6,.75))
 	for p in PLOTS:
 		for sign in [-1,1]:
+			Courses.dress(self,20,1.28,p+Vector3(0,.64,sign*10.),PI if sign>0 else 0.)
 			shape(self,p+Vector3(0,.64,sign*10.15),Vector3(20,1.28,.25),wall,p!=PLOTS[0])
+		Courses.dress(self,20,1.28,p+Vector3(10,.64,0),-PI*.5)
 		shape(self,p+Vector3(10.15,.64,0),Vector3(.25,1.28,20),wall,p!=PLOTS[0])
 	sites["Site desk"]=Vector3(5.9,0,-4)
 	shape(self,sites["Site desk"]+Vector3.UP*.43,Vector3(.7,.86,1.4),timber,true)
@@ -184,18 +210,33 @@ func house(title,p,side,i):
 	if side<0:h.rotation.y=PI
 	var c=[wall,"958779","685e59","948777"][i%4]
 	var ht=7.6 if i in [7,9,11] else 5.3
+	Details.add(h,"shop",Vector3.ZERO,ht)
+	Courses.dress(h,12,ht,Vector3(0,ht*.5,-5.181),PI)
+	Courses.dress(h,12,ht,Vector3(0,ht*.5,-4.819))
+	Courses.dress(h,2.6,ht-3,Vector3(0,(ht+3)*.5,5.181))
+	shape(h,Vector3(0,2.65,4.48),Vector3(.35,.47,.35),"ffbf67",false,6,1.25)
 	shape(h,Vector3(0,ht/2,-5),Vector3(12,ht,.36),c,true)
 	for a in [-1,1]:
+		Courses.dress(h,4.7,ht,Vector3(a*3.65,ht*.5,5.181))
+		Courses.dress(h,4.7,ht,Vector3(a*3.65,ht*.5,4.819),PI)
+		Courses.dress(h,10,ht,Vector3(a*6.001,ht*.5,0),a*PI*.5)
+		Courses.dress(h,10,ht,Vector3(a*5.639,ht*.5,0),-a*PI*.5)
+		if ht>6:shape(h,Vector3(a*3.65,5.06,5.31),Vector3(1.28,1.84,.13),"ffbf67")
 		shape(h,Vector3(a*5.82,ht/2,0),Vector3(.36,ht,10),c,true)
 		shape(h,Vector3(a*3.65,ht/2,5),Vector3(4.7,ht,.36),c,true)
-		shape(h,Vector3(a*3.65,2,5.25),Vector3(1.38,1.95,.13),slate)
-		for b in [-1,1]:shape(h,Vector3(a*3.65+b*.29,2,5.34),Vector3(.48,1.67,.08),"ffbf67")
+		shape(h,Vector3(a*3.65,2.1,5.27),Vector3(1.38,1.95,.13),slate)
+		for b in [-1,1]:shape(h,Vector3(a*3.65+b*.29,2.1,5.36),Vector3(.48,1.67,.08),"ffbf67")
 		for x in [1.32,5.88]:shape(h,Vector3(a*x,ht/2,5.25),Vector3(.23,ht,.32),timber)
 		shape(h,Vector3(a*3.12,ht+1.12,0),Vector3(7.1,.4,11.7),slate).rotation.z=-a*.37
 	shape(h,Vector3(0,(ht+3)/2,5),Vector3(2.6,ht-3,.36),c,true)
 	shape(h,Vector3(0,ht,0),Vector3(12,.32,10),timber,true)
-	shape(h,Vector3(0,3.57,5.28),Vector3(5,.85,.25),timber)
-	label_at(h,Vector3(0,3.56,5.49),title.to_upper())
+	shape(h,Vector3(0,4.1,5.55),Vector3(5,.85,.25),timber)
+	var plaque=label_at(h,Vector3(0,4.1,5.74),title.to_upper())
+	plaque.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+	plaque.font_size=84
+	for edge in [-1,1]:
+		Details.add(h,"planter",Vector3(edge*1.96,0,5.81))
+		Details.add(h,"barrel",Vector3(edge*5.09,0,5.71))
 	for x in [-4,4]:
 		for y in [1.,1.5,2.]:
 			shape(h,Vector3(x,y,-3),Vector3(2,.18,1),timber)
@@ -216,17 +257,48 @@ func house(title,p,side,i):
 		for offset in range(-2,3):grid.set_point_solid(Vector2i(p.x+offset,p.z+side*step),false)
 
 func outskirts():
+	for i in 40:
+		var side=1 if i%2 else -1
+		Details.add(self,"meadow",Vector3(side*(4.7+sin(i)*1.3),0,-174-i*.77)).rotation.y=i*.945
+		if i%4==0:
+			shape(self,Vector3(5.2,.56,-175-i*.57),Vector3(.23,1.25,.25),timber)
+			for y in [.48,.93]:shape(self,Vector3(5.2,y,-176.14-i*.57),Vector3(.16,.18,2.29),timber)
+	var mountains=Details.add(self,"ridge",Vector3(0,0,-348))
+	mountains.visibility_range_end=0
+	for k in 110:
+		var p=Vector3(-94+k*1.75,0,-252+sin(k*.94)*6)
+		if abs(p.x)<5 or p.x>44:continue
+		var fir=Details.add(self,"fir",p)
+		fir.scale*=1.33+.36*sin(k*2.15)
+		fir.rotation.y=k
+	for i in 18:
+		var p=Vector3(-32+i*3.1,0,-228.7)
+		var rock=shape(self,p,Vector3(4.2,2.3+sin(i)*1.6,4.5),wall,false,7,.5)
+		rock.rotation.y=i
+	for x in [9.5,16.3]:
+		Details.add(self,"barrel",Vector3(x,0,-195.3))
+		Details.add(self,"planter",Vector3(x+.65,0,-195.1))
 	var mill=Vector3(13,0,-198)
 	house_remote("Mill",mill)
 	shape(self,mill+Vector3.UP*4,Vector3(7,8,7),wall,true,10,.64)
+	Details.add(self,"mill",mill)
 	rotor=node(self,mill+Vector3(0,5,3.9))
 	for i in 4:
 		var blade=node(rotor,Vector3.ZERO)
 		blade.rotation.z=i*PI/2
-		shape(blade,Vector3(0,2,0),Vector3(.75,4,.18),timber)
+		Details.add(blade,"sail")
 	for k in 10:shape(self,Vector3(25+k*1.6,.28,-201),Vector3(.9,.6,23),"c69a48")
+	for i in 12:
+		var tree=Details.add(self,"fir",Vector3(-10-i*.94,0,-184-i*1.21))
+		tree.scale*=1.+.21*sin(i)
 	var hut=Vector3(-24,0,-207)
 	house_remote("Cabin",hut)
+	Details.add(self,"cabin",hut)
+	for i in 52:
+		var p=Vector3(-49+(i%7)*3.1,0,-172-floori(i/7.)*3.45)
+		if i>=30:p=Vector3(46+(i%6)*3.7,0,-181-floori(i/6.)*4.2)
+		Details.add(self,"fir",p).rotation.y=i*1.37
+		shape(self,p+Vector3.UP*1.55,Vector3(.52,3.1,.52),timber,true,7)
 	shape(self,hut+Vector3.UP*2,Vector3(7,4,7),timber,true)
 	shape(self,hut+Vector3.UP*5,Vector3(10,3,10),slate,false,4,.1)
 	for i in 15:
@@ -277,7 +349,7 @@ func stream(pos):
 					shape(patch,offset,Vector3(15, rng.randf_range(8,27),16),wall,true,7,.2)
 				else:
 					shape(patch,offset+Vector3.UP*1.7,Vector3(.48,3.4,.48),timber,true,6)
-					shape(patch,offset+Vector3.UP*4,Vector3(4.6,6,4.6),"284838",false,8,.03)
+					Details.add(patch,"fir",offset).rotation.y=p.x
 
 func atmosphere():
 	flag=node(self,Vector3(4,8,-150))
