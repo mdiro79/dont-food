@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://frontier/frontier.gd" id="1"]
+[ext_resource type="Script" path="res://frontier/terrain.gd" id="2"]
+[ext_resource type="PackedScene" path="res://actors/player.tscn" id="3"]
+[ext_resource type="Script" path="res://frontier/journal.gd" id="4"]
+
+[node name="Frontier" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Terrain" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Player" parent="." instance=ExtResource("3")]
+position = Vector3(60, 0.3, 75)
+weighted_motion = true
+
+[node name="Journal" type="CanvasLayer" parent="."]
+script = ExtResource("4")

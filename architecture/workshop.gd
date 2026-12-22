@@ -81,7 +81,7 @@ func _ready():
 	call_deferred("open_frontage")
 
 func open_frontage():
-	if site:return
+	if site or not is_inside_tree():return
 	site=Site.new()
 	site.model=model
 	site.speed=1.6 if district.hoist else 1.0

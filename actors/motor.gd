@@ -6,6 +6,8 @@ var intent = preload("res://input/intent.gd").new()
 var jump_buffer := 0.0
 var grace := 0.0
 @export var weighted_motion := false
+var respawn_position := Vector3(0, 0.05, 9)
+var fall_limit := -3.0
 var can_run := true
 var can_jump := true
 signal jumped
@@ -28,14 +30,14 @@ func respawn():
 	grace = 0.0
 	jump_buffer = 0.0
 	intent.jump = false
-	position = Vector3(0,0.05,9)
+	position = respawn_position
 	velocity = Vector3.ZERO
 	$Rig.rotation.y = 0
 	arm.rotation.x = -0.119
 	arm.spring_length = 4.5
 
 func _physics_process(delta):
-	if position.y < -3 or Input.is_action_just_pressed("reset"):
+	if position.y < fall_limit or Input.is_action_just_pressed("reset"):
 		respawn()
 	intent.sample()
 	var v = $Rig.basis * Vector3(intent.move.x,0,intent.move.y) * (4.2 if intent.sprint and can_run else 0.90)
