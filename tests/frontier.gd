@@ -177,6 +177,9 @@ func _initialize() -> void:
 	await physics_frame
 	world.return_to_district()
 	await scene_changed
+	# Let the returned district finish its deferred workshop setup before shutdown.
+	await process_frame
+	await process_frame
 	if not check(current_scene.name == "LowerDistrict" and current_scene.get_node("Civilization").frontier.estates.has("1"),
 		"Returning through the gate lost the new world state or the district"):
 		return
