@@ -1,8 +1,8 @@
 config_version=5
 [application]
 config/name="Dont Food - Ember Crossing"
-run/main_scene="res://world/lane.tscn"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+run/main_scene="res://wilderness/valley.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720

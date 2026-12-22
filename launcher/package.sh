@@ -10,10 +10,10 @@ fetch() {
   if [ ! -f "$tools/$1" ]; then curl -fLsS "$2" -o "$tools/$1"; fi
   echo "$3  $tools/$1" | sha256sum -c -
 }
-fetch win.zip https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip 731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953
-unzip -p "$tools/win.zip" Godot_v4.7.2-stable_win64.exe > "$kit/tools/Godot.exe"
-curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.7.2-stable/LICENSE.txt -o "$kit/tools/godot-license.txt"
-curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.7.2-stable/COPYRIGHT.txt -o "$kit/tools/godot-copyright.txt"
+fetch win-4.8.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001
+unzip -p "$tools/win-4.8.zip" Godot_v4.8-stable_win64.exe > "$kit/tools/Godot.exe"
+curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.8-stable/LICENSE.txt -o "$kit/tools/godot-license.txt"
+curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.8-stable/COPYRIGHT.txt -o "$kit/tools/godot-copyright.txt"
 cp launcher/font-license.txt "$kit/tools/"
 cp launcher/README.md "$kit/README.txt"
 echo "$rev" > "$kit/version.txt"

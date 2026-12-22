@@ -1,5 +1,5 @@
-# Ember Crossing • Godot 4.7.2.stable.official.ed1daf0bf
-GDScript, GL Compatibility, matching 4.7.2.stable release templates. From a clean checkout run:
+# Ember Crossing • Godot 4.8.stable.official.6b1d9928d
+GDScript, GL Compatibility, matching 4.8.stable release templates. From a clean checkout run:
 
 ```sh
 godot --headless --import

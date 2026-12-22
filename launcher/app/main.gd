@@ -100,7 +100,7 @@ func check_session():
 	refresh()
 
 func refresh():
-	version.text = "WINDOWS   /   "+active.get_file().left(8)+"   /   GODOT 4.7.2"
+	version.text = "WINDOWS   /   "+active.get_file().left(8)+"   /   GODOT 4.8"
 	var busy = worker.is_started() or game_pid>0
 	for b in buttons:
 		b.disabled = busy
