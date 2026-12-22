@@ -249,13 +249,12 @@ func _ready():
 	barrier(Vector3(0,-.5,-10),Vector3(10,1,54))
 	road()
 	for z in [-28,15]:
-		barrier(Vector3(0,3,z),Vector3(10,8,.5))
-		box(Vector3(0,2.9,z),Vector3(10,5.8,.4),"514955")
 		var f=z+(.34 if z<0 else -.34)
 		arch(Vector3(0,3,f),2.17,0)
-		for j in range(-12,13):
-			var h=3+sqrt(4.2-pow(j*.17,2))
-			box(Vector3(j*.17,h*.5,f),Vector3(.16,h,.1),DARK)
+		barrier(Vector3(0,5.5,z),Vector3(10,1,.5))
+		box(Vector3(0,5.5,z),Vector3(10,1,.4),"514955")
+		for side in [-1,1]:
+			barrier(Vector3(side*3.5,2.5,z),Vector3(3,5,1.8))
 		for a in [-1,1]:
 			box(Vector3(a*2.17,1.5,f),Vector3(.27,3,.46),TRIM)
 			box(Vector3(a*3,3.8,z),Vector3(2,7.6,2),"50495a")

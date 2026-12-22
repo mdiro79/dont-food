@@ -92,11 +92,9 @@ func _ready():
 		for z in range(-10,10): tile(Vector2i(x,z))
 	# Extend the earth past the retaining walls without covering the dig grid.
 	for side in [-1,1]:
-		box(self,Vector3(10,-.56,side*25),Vector3(40,1,30),"earth")
 		for index in 10:
 			box(self,Vector3(-9+index*2,.77,side*10.15),Vector3(.46,1.58,.48),"stone")
 			box(self,Vector3(-9+index*2,1.6,side*10.15),Vector3(.56,.13,.56),"504e50")
-	box(self,Vector3(20,-.56,0),Vector3(20,1,20),"earth")
 	# Covered loading bays against the south retaining wall.
 	box(self,Vector3(0,1.22,9.62),Vector3(6,2.44,.55),"stone",true)
 	box(self,Vector3(0,2.54,9.12),Vector3(6.5,.18,1.72),"3e4758").rotation.x=-.13

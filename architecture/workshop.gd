@@ -3,7 +3,7 @@ extends CanvasLayer
 const Structure=preload("res://architecture/structure.gd")
 const Draft=preload("res://architecture/draft.gd")
 const Site=preload("res://architecture/site.gd")
-const PATH="user://ravenhurst-v1.save"
+var PATH="user://ravenhurst-v1.save"
 var model=Structure.new()
 var draft=Draft.new()
 var site
@@ -31,7 +31,8 @@ var level_button
 var orth_button
 var snap_button
 var held_clock=0.
-const LOT = Vector3(15,.084,-7)
+var LOT = Vector3(15,.084,-7)
+@onready var district=get_parent().get_node("District")
 var hint=Label.new()
 var tools_list=["Inspect","Dig","Fill","Break"]
 var tool_index=0
@@ -83,6 +84,7 @@ func open_frontage():
 	if site:return
 	site=Site.new()
 	site.model=model
+	site.speed=1.6 if district.hoist else 1.0
 	site.position=LOT
 	get_parent().add_child(site)
 	site.changed.connect(status)
@@ -312,8 +314,17 @@ func status():
 	if model.committed and model.built==site.pieces.size():
 		save_project()
 
+func locked():
+	var study=district.study
+	var reasons=study.missing(study.plan_for(model.lines))
+	if reasons.is_empty():return false
+	var message="  ·  ".join(reasons)+"   [J]"
+	if mode=="closed":district.tell(message)
+	else:say(message)
+	return true
+
 func approve():
-	if model.committed or not near_lot():return
+	if model.committed or not near_lot() or locked():return
 	review()
 	if model.errors.size() or model.lines.is_empty() or model.budget==0:return
 	if model.budget>model.supply:
@@ -324,7 +335,7 @@ func approve():
 	ask(msg,order)
 
 func order():
-	if not near_lot() or not model.approve():return
+	if not near_lot() or locked() or not model.approve():return
 	if site:
 		site.free()
 		site=null
@@ -397,6 +408,7 @@ func restore():
 
 func _process(_delta):
 	if mode=="closed" and site:
+		hint.visible=near_lot() and not district.journal.visible
 		if not near_lot():
 			hint.text="  Building lot   /   East side of the lane   ·   %d m  "%player.global_position.distance_to(LOT)
 		elif not model.committed:
@@ -418,7 +430,7 @@ func _process(_delta):
 			save_project()
 
 func _input(e):
-	if confirm.visible:return
+	if confirm.visible or district.journal.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if mode=="closed":
 			if not near_lot() or not site:return
