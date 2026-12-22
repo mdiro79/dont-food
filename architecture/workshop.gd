@@ -30,21 +30,18 @@ var choice={}
 var level_button
 var orth_button
 var snap_button
-var follow_buttons=[]
 var held_clock=0.
-var site_bar=HBoxContainer.new()
+const LOT = Vector3(15,.084,-7)
+var hint=Label.new()
+var tools_list=["Inspect","Dig","Fill","Break"]
+var tool_index=0
 
 
 func _ready():
-	var hint=Button.new()
-	hint.text="  B   /   Floor plan  "
-	hint.focus_mode=Control.FOCUS_NONE
+	hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_stylebox_override("normal",panel("20202b"))
 	hint.add_theme_color_override("font_color",Color("f7ce87"))
-	hint.pressed.connect(func():
-		if mode=="closed":hold())
 	add_child(hint)
-	hint.name="Blueprint"
 	hint.position=Vector2(16,16)
 	player=get_parent().get_node("Player")
 	model.example()
@@ -56,7 +53,7 @@ func _ready():
 	backing.color=Color("181921")
 	backing.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	backing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for n in [bar,tools,stats,bottom,site_bar]:
+	for n in [bar,tools,stats,bottom]:
 		desk.add_child(n)
 		n.add_theme_constant_override("separation",5)
 	desk.add_child(draft)
@@ -86,7 +83,7 @@ func open_frontage():
 	if site:return
 	site=Site.new()
 	site.model=model
-	site.position=Vector3(15,.084,-7)
+	site.position=LOT
 	get_parent().add_child(site)
 	site.changed.connect(status)
 	site.pile.visible=model.committed
@@ -135,7 +132,6 @@ func setup_table():
 	button(bar,"Save",save_project)
 	button(bar,"DXF",func():say(ProjectSettings.globalize_path("user://Ravenhurst.dxf") if draft.export_dxf() else "Export failed"))
 	button(bar,"Load",func():ask("Replace current plan with saved site?",restore))
-	button(bar,"3D site",preview,true)
 	button(bar,"Close",close)
 	heading(tools,"  DRAW")
 	for t in ["Wall","Room","Door","Window","Post","Beam","Deck","Roof","Stair","Measure","Select","Move","Offset","Split","Trim","Erase"]:
@@ -179,26 +175,6 @@ func setup_table():
 	bottom.add_child(cmd)
 	button(bottom,"Enter",func():cmd.text_submitted.emit(cmd.text))
 	heading(bottom,"  MMB pan   ·   RMB cancel")
-	heading(site_bar," SITE  ")
-	button(site_bar,"Plan",editor)
-	button(site_bar,"Street",visit)
-	for action in ["Inspect","Dig","Fill","Break"]:
-		follow_buttons.append(button(site_bar,action,choose.bind(action)))
-	button(site_bar,"Stress",func():
-		site.stress=not site.stress
-		site.refresh())
-	button(site_bar,"Roof",func():
-		site.open_top=not site.open_top
-		site.refresh())
-	button(site_bar,"Level",func():
-		site.layer=3 if site.layer==0 else site.layer-1
-		site.refresh())
-	button(site_bar,"Speed",func():
-		site.speed=1 if site.speed==5 else 5
-		status())
-	button(site_bar,"Build",approve,true)
-	button(site_bar,"Save",save_project)
-	button(site_bar,"Exit",close)
 	select_tool("Wall")
 
 func layout():
@@ -208,7 +184,6 @@ func layout():
 	sz/=scale
 	desk.size=sz
 	bar.position=Vector2(16,12)
-	site_bar.position=bar.position
 	tools.position=Vector2(14,62)
 	tools.add_theme_constant_override("separation",3)
 	tools.size.x=119
@@ -288,6 +263,7 @@ func setup_paper():
 	paper.hide()
 
 func hold():
+	if not near_lot():return
 	held_clock=0.
 	previous_camera=get_viewport().get_camera_3d()
 	guide.position=Vector3(.205,1.77,.075)
@@ -307,21 +283,12 @@ func hold():
 
 func switch(next):
 	mode=next
-	$Blueprint.visible=mode=="closed"
 	desk.visible=mode!="closed"
 	for n in [backing,draft,bar,bottom,stats,tools]:n.visible=mode=="editor"
-	site_bar.visible=mode=="site"
-	if site:
-		site.pile.visible=model.committed or mode=="site"
-		site.closed=mode!="site" and not model.committed
-		if mode=="closed":
-			site.layer=3
-			site.open_top=false
-			site.stress=false
-			site.refresh()
+	hint.visible=mode=="closed"
 	if mode!="paper":paper.hide()
 	guide.cull_mask=0 if mode=="editor" else 1048575
-	if mode in ["site","editor"]:player.get_node("Body").hide()
+	if mode=="editor":player.get_node("Body").hide()
 	else:player.get_node("Body").show()
 
 func close():
@@ -337,37 +304,16 @@ func editor():
 	guide.current=true
 	review()
 
-func preview():
-	review()
-	if model.errors.size():return
-	if site and not model.committed:
-		site.free()
-		site=null
-	open_frontage()
-	switch("site")
-	site.cam.current=true
-	choose(site.tool)
-
-func choose(action):
-	site.tool=action
-	for b in follow_buttons:b.text=b.text.trim_prefix("◆ ")
-	for b in follow_buttons:
-		if b.text==action:b.text="◆ "+action
-	site.report=""
-	status()
+func near_lot():
+	var d=player.global_position-LOT
+	return abs(d.x)<=11.5 and abs(d.z)<=10 and abs(d.y)<3
 
 func status():
-	if mode=="closed" and model.committed and model.built==site.pieces.size():
+	if model.committed and model.built==site.pieces.size():
 		save_project()
-		return
-	if mode!="site":return
-	var info=site.report if site.report!="" else "RMB orbit · MMB pan · Wheel zoom · LMB "+site.tool
-	say("%s   |   %d / %d   ·   %sx   ·   %d failed   |   %s"%["BUILD" if model.committed else "PREVIEW",model.built,site.pieces.size(),site.speed,model.removed.size(),info])
 
 func approve():
-	if model.committed:
-		preview()
-		return
+	if model.committed or not near_lot():return
 	review()
 	if model.errors.size() or model.lines.is_empty() or model.budget==0:return
 	if model.budget>model.supply:
@@ -378,12 +324,13 @@ func approve():
 	ask(msg,order)
 
 func order():
-	if not model.approve():return
+	if not near_lot() or not model.approve():return
 	if site:
 		site.free()
 		site=null
-	preview()
-	save_project()
+	open_frontage()
+	if mode!="closed":close()
+	else:save_project()
 
 func reset_site():
 	if site:
@@ -448,10 +395,17 @@ func restore():
 	select_tool("Wall")
 	review()
 
-func visit():
-	close()
-
 func _process(_delta):
+	if mode=="closed" and site:
+		if not near_lot():
+			hint.text="  Building lot   /   East side of the lane   ·   %d m  "%player.global_position.distance_to(LOT)
+		elif not model.committed:
+			hint.text="  B   Build for %d coins     /     P   Floor plan  "%model.budget
+			if model.errors.size() or model.budget<=0 or model.budget>model.supply:
+				hint.text="  P   Review plan and budget  "
+		else:
+			hint.text="  Built %d/%d   ·   Stores %d   /   P  Plan   /   G  %s   ·   Click to use  "%[model.built,site.pieces.size(),site.stock,site.tool]
+			if site.report!="":hint.text+="  "+site.report
 	if mode=="paper":
 		motion.elapsed+=_delta
 		motion.sample(player.get_node("Body"),guide,paper)
@@ -467,33 +421,27 @@ func _input(e):
 	if confirm.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if mode=="closed":
-			if e.physical_keycode==KEY_B or e.keycode==KEY_B:
-				hold()
-				get_viewport().set_input_as_handled()
+			if not near_lot() or not site:return
+			var key=e.physical_keycode if e.physical_keycode else e.keycode
+			if key==KEY_B and not model.committed:approve()
+			elif key==KEY_P:hold()
+			elif key==KEY_G and model.committed:
+				tool_index=(tool_index+1)%tools_list.size()
+				site.tool=tools_list[tool_index]
+				site.report=""
+			else:return
+			get_viewport().set_input_as_handled()
 			return
 		if e.keycode==KEY_ESCAPE:
 			if cmd.has_focus():cmd.release_focus()
-			elif mode=="site":editor()
 			else:close()
 		elif cmd.has_focus():return
 		elif mode=="paper" and e.keycode==KEY_E:editor()
 		elif mode=="editor" and e.ctrl_pressed and e.keycode==KEY_Z:draft.undo(e.shift_pressed)
-		elif mode=="editor" and e.keycode==KEY_F3:preview()
 		elif mode=="editor" and e.keycode==KEY_F8:orth_button.pressed.emit()
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(e):
 	if mode=="paper" and e is InputEventMouseButton and e.pressed:editor()
-	elif mode=="site":
-		if e is InputEventMouseMotion:
-			if e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
-				site.bearing-=e.relative.x*.008
-				site.pitch=clampf(site.pitch+e.relative.y*.008,.12,1.54)
-			if e.button_mask&MOUSE_BUTTON_MASK_MIDDLE:
-				site.focus+=Vector3(-e.relative.x,0,-e.relative.y).rotated(Vector3.UP,site.bearing)*site.radius*.001
-			site.orbit()
-		if e is InputEventMouseButton and e.pressed:
-			if e.button_index==MOUSE_BUTTON_LEFT:site.pick(e.position)
-			if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-				site.radius=clampf(site.radius*(.88 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.14),3,46)
-				site.orbit()
+	elif mode=="closed" and site and model.committed and near_lot() and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		site.pick(e.position,player.global_position)

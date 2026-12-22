@@ -8,11 +8,10 @@ var ground={}
 var crew=[]
 var rubble=[]
 var clock=0.0
-var bearing=1.24
-var pitch=.58
-var radius=17.0
-var focus=Vector3(0,1,0)
-var cam=Camera3D.new()
+var stock=0
+var cargo=[]
+var racks=[]
+var paths=AStarGrid2D.new()
 var materials={}
 var report=""
 var speed=1.0
@@ -72,19 +71,13 @@ func tile(c):
 	ground[c]=t
 
 func _ready():
-	add_child(cam)
 	add_child(pile)
-
-	cam.fov=49
-	cam.far=75
-	cam.cull_mask=1048575
-	var sky=Environment.new()
-	sky.background_mode=Environment.BG_COLOR
-	sky.background_color=Color("2e3948")
-	sky.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	sky.ambient_light_color=Color("d4dff8")
-	sky.ambient_light_energy=.48
-	cam.environment=sky
+	paths.region=Rect2i(-19,-19,39,39)
+	paths.cell_size=Vector2(.5,.5)
+	paths.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	paths.default_compute_heuristic=AStarGrid2D.HEURISTIC_OCTILE
+	paths.default_estimate_heuristic=AStarGrid2D.HEURISTIC_OCTILE
+	paths.update()
 	var sun=DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation=Vector3(-.94,-.66,0)
@@ -104,19 +97,28 @@ func _ready():
 			box(self,Vector3(-9+index*2,.77,side*10.15),Vector3(.46,1.58,.48),"stone")
 			box(self,Vector3(-9+index*2,1.6,side*10.15),Vector3(.56,.13,.56),"504e50")
 	box(self,Vector3(20,-.56,0),Vector3(20,1,20),"earth")
-	for i in 12:
-		box(self,Vector3(-8+i*.75,.25,9),Vector3(.66,.5,.75),"stone")
-	for i in 6:
-		box(self,Vector3(5,.12+i*.20,9),Vector3(4,.18,.33),"805135")
+	# Covered loading bays against the south retaining wall.
+	box(self,Vector3(0,1.22,9.62),Vector3(6,2.44,.55),"stone",true)
+	box(self,Vector3(0,2.54,9.12),Vector3(6.5,.18,1.72),"3e4758").rotation.x=-.13
+	for x in [-3,-1,1,3]:
+		box(self,Vector3(x,1.22,9.23),Vector3(.14,2.44,.18),"583923",true)
+	for i in 3:
+		for j in 5:
+			racks.append(box(self,Vector3(i*2-2,.16+j*.29,9.15),Vector3(1.63,.26,.45),"stone" if i!=2 else "885432"))
+	var sign=Label3D.new()
+	add_child(sign)
+	sign.text="MATERIALS"
+	sign.font_size=68
+	sign.position=Vector3(0,2.10,9.28)
+	sign.rotation.y=PI
 	for i in 3: crew.append(worker(i))
-	orbit()
 	rebuild()
 	for obj in find_children("*","MeshInstance3D",true,false): obj.layers=8
 
 func worker(i):
 	var w=Node3D.new()
 	add_child(w)
-	w.position=Vector3(-2+i*2,0,8)
+	w.position=Vector3(-2+i*2,0,6)
 	var shirt=["ae5d33","315064","93682d"][i]
 	box(w,Vector3(0,1.02,0),Vector3(.4,.60,.27),shirt)
 	box(w,Vector3(0,.84,0),Vector3(.43,.11,.29),"403027")
@@ -136,17 +138,21 @@ func worker(i):
 		if s==1:
 			box(arm,Vector3(0,-.22,.31),Vector3(.04,.44,.04),"63452c")
 			box(arm,Vector3(0,0,.31),Vector3(.09,.09,.21),"45444a")
-	w.hide()
+	var load_mesh=box(w,Vector3(0,1.04,.36),Vector3(.54,.24,.31),"stone")
+	load_mesh.hide()
+	cargo.append(load_mesh)
 	return w
 
-func orbit():
-	cam.position=focus+Vector3(sin(bearing)*cos(pitch),sin(pitch),cos(bearing)*cos(pitch))*radius
-	cam.look_at(global_position+focus)
+func update_racks():
+	for j in racks.size():
+		racks[j].visible=j%5*3+int(j/5)<ceili(15.*stock/maxi(1,pieces.size()))
 
 func rebuild():
 	for n in pile.get_children(): n.free()
 	nodes.clear()
 	pieces=model.compile()
+	stock=pieces.size()-model.built if model.committed else 0
+	update_racks()
 	model.analyse(pieces)
 	for p in pieces:
 		if model.removed.has(p.id):continue
@@ -191,7 +197,7 @@ func refresh():
 	for i in nodes:
 		var p=pieces[i]
 		var obj=nodes[i]
-		obj.visible=p.rank/5<layer and (not open_top or p.kind not in ["Deck","Roof"])
+		obj.visible=i<model.built and p.rank/5<layer and (not open_top or p.kind not in ["Deck","Roof"])
 		var real=i<model.built
 		obj.collision_layer=1 if real and obj.visible else 0
 		var key="825239" if p.kind in ["Beam","Deck"] else "stone"
@@ -255,11 +261,12 @@ func impact(obj,r):
 	model.damage[id]=minf(1.0,model.damage.get(id,0.)+energy/42000.)
 	dirty=true
 
-func pick(mouse):
+func pick(mouse,origin):
+	var cam=get_viewport().get_camera_3d()
 	var from=cam.project_ray_origin(mouse)
 	var ray=PhysicsRayQueryParameters3D.create(from,from+cam.project_ray_normal(mouse)*100,1)
 	var hit=get_world_3d().direct_space_state.intersect_ray(ray)
-	if hit.is_empty():return
+	if hit.is_empty() or origin.distance_to(hit.position)>4:return
 	var obj=hit.collider
 	if obj.has_meta("part"):
 		var i=obj.get_meta("part")
@@ -298,40 +305,92 @@ func _physics_process(dt):
 			if model.committed:
 				for i in failed.keys().slice(0,6): fracture(i,failed[i])
 			refresh()
-	var active=model.committed and model.built<pieces.size()
-	for w in crew:w.visible=active
-	if not active:return
+	if not model.committed:return
 	if jobs.is_empty():
-		for i in range(model.built,mini(model.built+3,pieces.size())):
-			if pieces[i].rank!=pieces[model.built].rank: break
-			jobs.append(0.)
-	var done=true
-	for i in crew.size():crew[i].visible=i<jobs.size()
+		update_paths()
+		for i in crew.size():
+			var index=model.built+i
+			var working=index<pieces.size() and pieces[index].rank==pieces[model.built].rank
+			var bay=Vector3(i*2-2,0,8.5)
+			jobs.append({"phase":"fetch" if working else "idle","route":route(crew[i].position,bay),"time":0.})
+	var finished=true
+	var count=0
 	for i in jobs.size():
+		var job=jobs[i]
 		var w=crew[i]
-		var p=pieces[model.built+i]
-		var target=Vector3(p.at.x,0,p.at.z)+Vector3(.65,0,.68).rotated(Vector3.UP,-p.yaw)
-		target.y=model.soil.get(model.cell(Vector2(target.x,target.z)),0)*.35
-		# Builders work from the active storey. Raise the platform at upper walls.
-		var story=floori(p.rank/5.0)
-		if story>0:target.y=model.HEIGHT*story
-		var v=target-w.position
-		var walking=v.length()>.12
-		if walking:
-			w.position=w.position.move_toward(target,dt*speed*2.7)
-			w.rotation.y=atan2(v.x,v.z)
-		else:
-			w.rotation.y=atan2(p.at.x-w.position.x,p.at.z-w.position.z)
-			jobs[i]+=dt*speed
+		var walking=follow(w,job.route,dt*speed)
+		if job.phase!="idle":
+			count+=1
+			var part=pieces[model.built+i]
+			if not walking:
+				match job.phase:
+					"fetch":
+						if w.position.distance_to(Vector3(i*2-2,0,8.5))>.2:
+							finished=false
+							report="Loading bay blocked"
+							continue
+						var wood=part.kind in ["Beam","Deck","Roof"]
+						cargo[i].get_child(0).material_override=material("885432" if wood else "stone")
+						cargo[i].show()
+						stock-=1
+						update_racks()
+						job.phase="carry"
+						job.route=route(w.position,part.at)
+						if job.route.size()>1:job.route.remove_at(job.route.size()-1)
+					"carry":
+						job.phase="work"
+						cargo[i].hide()
+					"work":
+						w.rotation.y=atan2(part.at.x-w.position.x,part.at.z-w.position.z)
+						job.time+=dt*speed
+						if job.time>=.68:
+							job.phase="return"
+							job.route=route(w.position,Vector3(i*2-2,0,8.5))
+					"return":
+						job.phase="done"
+			if job.phase!="done":finished=false
 		for k in 2:
-			w.get_child(4+2*k).rotation.x=.48*sin(clock*9+PI*k) if walking else 0.
-			w.get_child(5+2*k).rotation.x=-.35+.48*sin(clock*9+PI*k) if walking else -1.35+.65*sin(clock*10)
-		if jobs[i]<.68:done=false
-	if done:
-		model.built+=jobs.size()
+			var stride=.48*sin(clock*9+PI*k) if walking else 0.
+			w.get_child(4+2*k).rotation.x=stride
+			w.get_child(5+2*k).rotation.x=-1.0 if cargo[i].visible else (-1.35+.65*sin(clock*10) if job.phase=="work" else -.35+stride)
+	if finished and count>0:
+		model.built+=count
 		jobs.clear()
 		dirty=true
 		refresh()
+
+func update_paths():
+	paths.fill_solid_region(paths.region,false)
+	for c in model.soil:
+		if model.soil[c]<0:paths.fill_solid_region(Rect2i(c*2,Vector2i(3,3)),true)
+	for i in model.built:
+		var p=pieces[i]
+		if model.removed.has(i) or p.at.y-p.size.y*.5>1.8 or p.at.y+p.size.y*.5<.15:continue
+		var center=Vector2(p.at.x,p.at.z)
+		var half=Vector2(p.size.x,p.size.z)*.5+Vector2(.25,.25)
+		var reach=ceili(half.length()*2)
+		var base=Vector2i((center*2).round())
+		for x in range(base.x-reach,base.x+reach+1):
+			for z in range(base.y-reach,base.y+reach+1):
+				var local=(Vector2(x,z)*.5-center).rotated(p.yaw).abs()
+				if paths.is_in_bounds(x,z) and local.x<=half.x and local.y<=half.y:
+					paths.set_point_solid(Vector2i(x,z))
+
+func route(start,target):
+	var a=Vector2i((Vector2(start.x,start.z)*2).round())
+	var b=Vector2i((Vector2(target.x,target.z)*2).round())
+	var result=paths.get_point_path(a,b,true)
+	if result.size()>1:result.remove_at(0)
+	return result
+
+func follow(w,path,dt):
+	if path.is_empty():return false
+	var point=Vector3(path[0].x,0,path[0].y)
+	var v=point-w.position
+	w.position=w.position.move_toward(point,dt*3.4)
+	if v.length()>.001:w.rotation.y=atan2(v.x,v.z)
+	if w.position.is_equal_approx(point):path.remove_at(0)
+	return true
 
 func roof_piece(obj,p):
 	# A pair of rafters with a ridge at the mid-span.

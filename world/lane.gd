@@ -338,10 +338,6 @@ func _ready():
 	$Player/Rig/Arm/Camera3D.h_offset=.5
 	$Player/Rig.rotation.y=.285
 
-func _unhandled_key_input(event):
-	if event.is_pressed() and event.keycode==KEY_F2:
-		get_tree().change_scene_to_file("res://main.tscn")
-
 # The photo spans two repeats on each axis. A single UV field crosses
 # strip boundaries, so neither the colour nor the relief restarts there.
 const ROAD_REPEAT = Vector2(4.5056, 2.5344)
