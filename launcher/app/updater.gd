@@ -68,7 +68,7 @@ func fetch_batch(batch):
 			return false
 	return true
 
-func install(current: String):
+func install(current: String, report: Callable):
 	var commit = api("commits/"+BRANCH)
 	var sha = str(commit.get("sha",""))
 	if sha.length()!=40 or not sha.is_valid_hex_number(false):
@@ -81,7 +81,12 @@ func install(current: String):
 	var dest = home.path_join(sha)
 	if DirAccess.dir_exists_absolute(dest):
 		return [dest]
-	var stage = home.path_join("stage-"+str(Time.get_ticks_usec())+"-"+str(OS.get_process_id()))
+	var prefix = "stage-" + sha + "-"
+	var stage = home.path_join(prefix + str(OS.get_process_id()))
+	var earlier_stages: Array[String] = []
+	for directory in DirAccess.get_directories_at(home):
+		if directory.begins_with(prefix):
+			earlier_stages.append(home.path_join(directory))
 	var used = {}
 	var pending = []
 	var total = 0
@@ -101,15 +106,34 @@ func install(current: String):
 			if DirAccess.copy_absolute(old,file)!=OK or not matches(file,entry):
 				return "خطا در نوشتن فایل."
 			continue
+		var reused := false
+		for cache in earlier_stages:
+			var cached_file = cache.path_join(path)
+			if matches(cached_file, entry):
+				if cached_file != file and (DirAccess.copy_absolute(cached_file, file) != OK or not matches(file, entry)):
+					return "خطا در بازیابی فایل دانلودشده."
+				reused = true
+				break
+		if reused:
+			continue
 		var segments = PackedStringArray()
 		for part in path.split("/"):
 			segments.append(part.uri_encode())
 		pending.append({"url":RAW+sha+"/"+"/".join(segments),"file":file,"entry":entry})
 	if not used.has("project.godot") or not used.has("main.tscn"):
 		return "پروژهٔ گودوت ناقص است."
+	var download_bytes := 0
+	for job in pending:
+		download_bytes += int(job.entry.size)
+	var completed := 0
 	for start in range(0,pending.size(),12):
-		if not fetch_batch(pending.slice(start,start+12)):
+		var batch = pending.slice(start,start+12)
+		report.call_deferred(download_bytes, completed, batch)
+		if not fetch_batch(batch):
 			return "دریافت یا بررسی فایل ناموفق بود. دوباره تلاش کن."
+		for job in batch:
+			completed += int(job.entry.size)
+	report.call_deferred(download_bytes, completed, [])
 	if DirAccess.rename_absolute(stage,dest)!=OK:
 		return "انتقال نسخهٔ تازه ناموفق بود."
 	return [dest]

@@ -8,6 +8,11 @@ var active: String
 var previous := ""
 var bundled: String
 var notice: Label
+var progress: ProgressBar
+var download_bytes := 0
+var completed_bytes := 0
+var active_batch := []
+var progress_tick := 0.0
 var version: Label
 var buttons := []
 var auth_check := Thread.new()
@@ -81,14 +86,18 @@ func _ready():
 	place(picture,0,0,960,292)
 	caption("DONT FOOD",38,306,330,31,"ffcb81",false)
 	version = caption("",40,351,365,16,"9ac7c4",false)
-	caption("گذرگاه فانوس‌ها",450,301,470,28,"fff2da")
-	caption("از پل عبور کن و سه فانوس را به ترتیب روشن کن.",382,353,538,17,"c2d5d9")
+	caption("نخستین قدم‌ها",450,301,470,28,"fff2da")
+	caption("جنگل و پناهگاه سنگی را کاوش کن.",382,353,538,17,"c2d5d9")
 	action("اجرای بازی",698,222,play,true)
 	action("به‌روزرسانی",465,217,update)
 	action("بررسی اتصال",235,214,check_session)
 	action("نسخهٔ قبلی",40,179,rollback)
 	notice = caption("برای اجرای نسخهٔ همراه به اینترنت نیاز نداری.",36,499,880,16,"ffd18a")
-	caption("WASD   Move      Shift   Run      Right mouse   Look      E   Ignite      R   Return",40,548,880,15,"b1c6d6",false)
+	caption("WASD   Move      Shift   Run      Right mouse   Look      E   Interact      R   Return",40,561,880,15,"b1c6d6",false)
+	progress = ProgressBar.new()
+	progress.show_percentage = false
+	progress.hide()
+	place(progress,40,550,880,8)
 	check_session()
 
 func check_session():
@@ -119,7 +128,34 @@ func play():
 	begin("play",updater.prepare.bind(active))
 
 func update():
-	begin("download",updater.install.bind(active))
+	download_bytes = 0
+	completed_bytes = 0
+	active_batch = []
+	progress.hide()
+	begin("download",updater.install.bind(active, update_transfer))
+
+func update_transfer(total: int, completed: int, batch: Array):
+	if operation == "download" and worker.is_started():
+		download_bytes = total
+		completed_bytes = completed
+		active_batch = batch
+
+func refresh_transfer(delta: float):
+	progress_tick += delta
+	if progress_tick < 0.15 or download_bytes == 0:
+		return
+	progress_tick = 0.0
+	var received = completed_bytes
+	for job in active_batch:
+		var file = FileAccess.open(job.file, FileAccess.READ)
+		if file:
+			received += mini(file.get_length(), int(job.entry.size))
+	var percent = 100.0 * received / download_bytes
+	progress.show()
+	progress.value = percent
+	notice.text = "%d%%    دریافت %.2f از %.2f MiB    |    باقی‌مانده %.2f MiB" % [
+		floori(percent), received / 1048576.0, download_bytes / 1048576.0,
+		(download_bytes - received) / 1048576.0]
 
 func select_build(folder):
 	var config = ConfigFile.new()
@@ -137,7 +173,9 @@ func select_build(folder):
 func rollback():
 	select_build(previous)
 
-func _process(_delta):
+func _process(delta):
+	if operation == "download" and worker.is_started():
+		refresh_transfer(delta)
 	if auth_check.is_started() and not auth_check.is_alive():
 		connection = auth_check.wait_to_finish()
 		if not worker.is_started() and game_pid <= 0:
@@ -153,6 +191,7 @@ func _process(_delta):
 	if not worker.is_started() or worker.is_alive():
 		return
 	var result = worker.wait_to_finish()
+	progress.hide()
 	if result is Array:
 		if operation=="download":
 			begin("check",updater.prepare.bind(result[0]))
