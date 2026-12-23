@@ -92,7 +92,7 @@ func water_plane(at: Vector3, size: Vector2, speed: float, waterfall := false):
 	mat.set_shader_parameter("grain",preload("res://architecture/earth.png"))
 	mat.set_shader_parameter("flow",speed)
 	mat.set_shader_parameter("cascade",waterfall)
-	mat.set_shader_parameter("pool",at.y == Terrain.POOL_LEVEL)
+	mat.set_shader_parameter("pool",is_equal_approx(at.y, Terrain.POOL_LEVEL))
 	sheet.material = mat
 	var surface = MeshInstance3D.new()
 	surface.mesh = sheet
