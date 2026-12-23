@@ -90,7 +90,7 @@ func install(current: String):
 		if entry.type!="blob" or not allowed(path):
 			continue
 		total += entry.size
-		if used.has(path.to_lower()) or entry.mode=="120000" or entry.size>LIMIT or total>256*1024*1024:
+		if used.has(path.to_lower()) or entry.mode=="120000" or entry.size>LIMIT or total>384*1024*1024:
 			return "فایل ناسازگار یا بیش از حد بزرگ است."
 		used[path.to_lower()] = true
 		var old = current.path_join(path)
