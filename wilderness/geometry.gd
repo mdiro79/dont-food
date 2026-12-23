@@ -156,21 +156,43 @@ func foliage(batch: SurfaceTool, bottom: Vector3, right: Vector3, up: Vector3, r
 		batch.set_uv((rect.position+Vector2(uv.x,1-uv.y)*rect.size)/ATLAS)
 		batch.add_vertex(bottom + right*(uv.x-.5) + up*uv.y)
 
+func specimen(scene: PackedScene, p: Vector2, height: float, yaw: float, buried := .12, solid := false):
+	var model = scene.instantiate()
+	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
+	var bounds = mesh.get_aabb()
+	var factor = height / bounds.size.y
+	model.scale = Vector3.ONE * factor
+	model.rotation.y = yaw
+	var base = bounds.get_center()
+	base.y = bounds.position.y + bounds.size.y * buried
+	model.position = land.point(p) - model.basis * base
+	root.add_child(model)
+	if solid:
+		var hull = mesh.mesh.create_convex_shape(true, true)
+		hull.points = Transform3D(model.basis, Vector3.ZERO) * hull.points
+		collider(hull, model.position)
+	land.shade(p, minf(height * .55, 1.8))
+
 func tree(p: Vector2, height: float, fir: bool, solid: bool):
 	var scale = height / 8.0
-	var instance = MeshInstance3D.new()
-	instance.mesh = trees.mesh(fir,solid,rng.randi_range(0,3))
-	instance.position = land.point(p)
-	instance.scale = Vector3.ONE*scale
-	instance.rotation.y = rangef(0,TAU)
-	if not solid:
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(instance)
+	var variant = rng.randi_range(0,3)
+	var yaw = rangef(0,TAU)
+	if fir and solid and p.length() < 18.0:
+		specimen(preload("grove/model13.glb"), p, height, yaw, .04)
+	else:
+		var instance = MeshInstance3D.new()
+		instance.mesh = trees.mesh(fir,solid,variant)
+		instance.position = land.point(p)
+		instance.scale = Vector3.ONE*scale
+		instance.rotation.y = yaw
+		if not solid:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(instance)
 	if solid:
 		var shape = CylinderShape3D.new()
 		shape.radius = scale*.32
 		shape.height = height*.75
-		collider(shape,instance.position+Vector3.UP*height*.375)
+		collider(shape,land.point(p)+Vector3.UP*height*.375)
 		land.shade(p,scale*2.15)
 
 func plant(p: Vector2, scale: float, rect: Rect2):

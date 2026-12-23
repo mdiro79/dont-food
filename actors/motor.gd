@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const Locomotion = preload("res://addons/real-controller/locomotion.gd")
+
 var intent = preload("res://input/intent.gd").new()
 @onready var arm = $Rig/Arm
 
@@ -41,9 +43,11 @@ func _physics_process(delta):
 		respawn()
 	intent.sample()
 	var v = $Rig.basis * Vector3(intent.move.x,0,intent.move.y) * (4.2 if intent.sprint and can_run else 0.90)
+	if weighted_motion:
+		v = Locomotion.target($Rig.basis, intent.move, intent.sprint and can_run)
 	var desired=v
 	if weighted_motion:
-		var accel = (19.0 if v.is_zero_approx() else 12.0) if is_on_floor() else 3.2
+		var accel = (21.0 if v.is_zero_approx() else 15.0) if is_on_floor() else 3.2
 		v = Vector3(velocity.x,0,velocity.z).move_toward(v,accel*delta)
 	velocity.x = v.x
 	velocity.z = v.z
@@ -74,7 +78,7 @@ func _physics_process(delta):
 	var motion = get_position_delta()
 	motion.y = 0
 	if motion.length_squared() > 0.000001:
-		$Body.rotation.y = lerp_angle($Body.rotation.y,atan2(-motion.x,-motion.z),1-exp(-18*delta))
+		$Body.rotation.y = Locomotion.facing($Body.rotation.y, motion, delta)
 	$Body.step(motion.length(),delta,not is_on_floor(),velocity.y)
 	$Body.shadow.visible = is_on_floor()
 	$Body.visible = arm.get_hit_length() > 0.75

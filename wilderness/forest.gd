@@ -1,6 +1,24 @@
 extends "geometry.gd"
 
 func build():
+	# Root fans, storm debris and stone shelves frame the two descent routes.
+	specimen(preload("grove/model8.glb"), Vector2(-2.8, 7.7), 1.25, .6, .12, true)
+	specimen(preload("grove/model1.glb"), Vector2(-2.1, 7.5), .21, -.6)
+	specimen(preload("grove/model0.glb"), Vector2(2.1, 7.6), .28, .5)
+	specimen(preload("grove/model10.glb"), Vector2(3.3, 6.4), .47, -.35)
+	specimen(preload("grove/model11.glb"), Vector2(-2, -.8), .78, .35, .23, true)
+	specimen(preload("grove/model2.glb"), Vector2(1.25, -1.28), .54, -.4)
+	specimen(preload("grove/model4.glb"), Vector2(-6.3, -1.3), .32, .8)
+	specimen(preload("grove/model5.glb"), Vector2(-8.8, -3.2), .73, .1)
+	specimen(preload("grove/model14.glb"), Vector2(-14, -5), 2.4, .45)
+	specimen(preload("grove/model12.glb"), Vector2(6, -4), 1.35, -.2, .12, true)
+	specimen(preload("grove/model7.glb"), Vector2(9, -10), 1.55, .4, .12, true)
+	specimen(preload("grove/model3.glb"), Vector2(4, -26), .65, .25, .52)
+	specimen(preload("grove/model9.glb"), Vector2(-4, -27), .68, -.3)
+	for x in [-12, -6, -3, 2, 5, 9]:
+		specimen(preload("grove/model6.glb"), Vector2(x, land.river(x)+2.35), .94, x, .22)
+	for angle in [.45, 1.8, 3.2, 4.1]:
+		specimen(preload("grove/model6.glb"), Terrain.SEEP + Vector2.from_angle(angle)*1.48, .83, angle, .24)
 	shelter()
 	outcrop(-1,-3,1.6,1.56,1.66,.3,.22)
 	outcrop(-.4,-5,2.4,1.55,2.5,-.4,-.17)

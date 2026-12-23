@@ -60,8 +60,8 @@ func atmosphere():
 	climate.fog_enabled = true
 	climate.fog_light_color = Color("8299ab")
 	climate.fog_mode = Environment.FOG_MODE_DEPTH
-	climate.fog_depth_begin = 5.0
-	climate.fog_depth_end = 61.0
+	climate.fog_depth_begin = 7.0
+	climate.fog_depth_end = 54.0
 	climate.fog_depth_curve = 1.26
 	climate.fog_density = .91
 	climate.fog_sky_affect = .4
@@ -70,10 +70,12 @@ func atmosphere():
 	add_child(environment)
 	sun.rotation_degrees = Vector3(-43,-136,0)
 	sun.light_color = Color("fff2df")
-	sun.light_energy = .32
+	sun.light_energy = .42
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 46
-	sun.shadow_blur = 2.0
+	sun.shadow_blur = 1.65
+	sun.directional_shadow_split_1 = .14
+	sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	# Cool bounce from the open sky along the wet edge of the shelter.
 	var bounce = OmniLight3D.new()
@@ -151,12 +153,15 @@ func _unhandled_key_input(event):
 		get_tree().change_scene_to_file("res://world/lane.tscn")
 
 func _process(delta):
+	var speed = Vector2(player.velocity.x, player.velocity.z).length()
+	var sprint_weight = smoothstep(1.3, 4.75, speed)
 	if Input.is_action_just_pressed("reset"):
 		reset_camera()
 	var p = Vector2(player.position.x,player.position.z)
 	var inside = p.distance_to(Terrain.HOLLOW)<2.95 and player.position.y<2.0
 	var cover = 1.0-smoothstep(2.4,4.0,p.distance_to(Terrain.HOLLOW))
-	camera.fov = lerpf(46.0,51.0,cover)
+	var target_fov = lerpf(46.0 + 3.0 * sprint_weight, 51.0, cover)
+	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-6.0 * delta))
 	camera.h_offset = lerpf(.5,.76,cover)
 	var by_water = p.distance_to(Terrain.SEEP)<2.35 and player.position.y<1.2
 	var use = player.intent.interact
@@ -169,7 +174,7 @@ func _process(delta):
 		forest.ground_material.set_shader_parameter("rain",rain)
 		forest.stone_material.set_shader_parameter("rain",rain)
 		climate.fog_density = lerpf(.63,.91,rain)
-		sun.light_energy = lerpf(.74,.32,rain)
+		sun.light_energy = lerpf(.74,.42,rain)
 	if by_water and use:
 		drank = true
 		message_time = 3.0
