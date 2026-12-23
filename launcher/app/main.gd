@@ -1,6 +1,7 @@
 extends Control
 
 const Updater = preload("res://updater.gd")
+const OPENING_SCENE = "res://wilderness/valley.tscn"
 const FONT = preload("res://fa.ttf")
 var worker := Thread.new()
 var updater
@@ -74,7 +75,7 @@ func _ready():
 		config.clear()
 	active = config.get_value("game","active",bundled)
 	previous = config.get_value("game","previous","")
-	if not FileAccess.file_exists(active.path_join("project.godot")):
+	if not opens_in_forest(active):
 		active = bundled
 	var background = ColorRect.new()
 	background.color = Color("111b2b")
@@ -100,6 +101,14 @@ func _ready():
 	place(progress,40,550,880,8)
 	check_session()
 
+func opens_in_forest(folder: String) -> bool:
+	if folder.is_empty():
+		return false
+	var settings = ConfigFile.new()
+	return settings.load(folder.path_join("project.godot")) == OK \
+		and settings.get_value("application", "run/main_scene", "") == OPENING_SCENE \
+		and FileAccess.file_exists(folder.path_join("wilderness/valley.tscn"))
+
 func check_session():
 	if auth_check.is_started():
 		return
@@ -115,7 +124,7 @@ func refresh():
 		b.disabled = busy
 	buttons[2].text = {"checking":"بررسی اتصال…","connected":"متصل به گیت‌هاب","offline":"بررسی دوباره"}[connection]
 	buttons[2].disabled = busy or connection in ["connected","checking"]
-	buttons[3].disabled = busy or previous=="" or not FileAccess.file_exists(previous.path_join("project.godot"))
+	buttons[3].disabled = busy or not opens_in_forest(previous)
 
 func begin(mode,job):
 	operation = mode
@@ -125,6 +134,9 @@ func begin(mode,job):
 	refresh()
 
 func play():
+	if not opens_in_forest(active):
+		notice.text = "نسخهٔ جنگل پیدا نشد. بستهٔ نصب را دوباره نصب کن."
+		return
 	begin("play",updater.prepare.bind(active))
 
 func update():
@@ -158,6 +170,9 @@ func refresh_transfer(delta: float):
 		(download_bytes - received) / 1048576.0]
 
 func select_build(folder):
+	if not opens_in_forest(folder):
+		notice.text = "این نسخه صحنهٔ شروع جنگل را ندارد."
+		return
 	var config = ConfigFile.new()
 	config.set_value("game","channel","main")
 	config.set_value("game","active",folder)
@@ -198,7 +213,7 @@ func _process(delta):
 		elif operation=="check":
 			select_build(result[0])
 		else:
-			game_pid = OS.create_process(updater.engine,["--path",active])
+			game_pid = OS.create_process(updater.engine,["--path",active,OPENING_SCENE])
 			notice.text = "بازی در پنجرهٔ جدا اجرا می‌شود." if game_pid>0 else "اجرای بازی ناموفق بود."
 	else:
 		if operation == "download":
