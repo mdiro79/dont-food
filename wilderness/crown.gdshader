@@ -12,6 +12,8 @@ void vertex() {
 }
 
 void fragment() {
+	// Keep the space between the spring arm and Larten free of overhanging boughs.
+	if (length(VERTEX) < 3.2) discard;
 	vec2 uv = fract(vec2(local.x+.6*local.z,local.y+.32*local.z)*1.13);
 	vec3 detail = texture(leaves,vec2(.093,.213)+uv*vec2(.098,.075)).rgb;
 	float sun = clamp(.48+.48*dot(facing,normalize(vec3(-.4,.85,.4))),0.,1.);

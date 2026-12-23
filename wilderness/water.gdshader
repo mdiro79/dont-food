@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
 uniform bool cascade;
+uniform bool pool;
 uniform float flow = 1.;
 varying vec3 world;
 
@@ -30,6 +31,7 @@ void fragment() {
 		vec3 water = mix(vec3(.11,.29,.26),vec3(.39,.62,.65),wake+.11*longitudinal);
 		float glint = pow(1.-abs(dot(NORMAL,VIEW)),3.);
 		ALBEDO = mix(water, vec3(.8,.92,1.), clamp(.65*crest+.7*glint,0.,1.));
-		ALPHA = .61+crest*.36;
+		float bank = pool ? 1.-smoothstep(.32,.44,length(UV-.5)+.058*(wake-.5)) : 1.;
+		ALPHA = bank*(.61+crest*.36);
 	}
 }

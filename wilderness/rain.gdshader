@@ -9,18 +9,19 @@ void vertex() {
 	if (INSTANCE_CUSTOM.w > .5) {
 		// Low arcs of spray at the rock lip and the foot of the spring.
 		y = t*(1.-t)*INSTANCE_CUSTOM.z;
-		VERTEX.y *= .14;
-		VERTEX.x *= 2.2;
+		VERTEX.y *= .11;
+		VERTEX.x *= 1.5;
 		VERTEX.x += .31*t;
 	}
 	VERTEX.y += y;
 	VERTEX.x += .03*y;
 	fade = (1.-t*.56)*strength;
-	if (INSTANCE_CUSTOM.w > .5) fade *= 3.;
+	if (INSTANCE_CUSTOM.w > .5) fade *= 1.85;
 	if (INSTANCE_CUSTOM.w > .9) fade = 1.;
 }
 
 void fragment() {
 	ALBEDO = vec3(.79,.88,1.);
-	ALPHA = fade*(1.-abs(UV.y*2.-1.))*.50;
+	vec2 uv = UV*2.-1.;
+	ALPHA = fade*(1.-smoothstep(.0,1.,dot(uv,uv)))*.57;
 }

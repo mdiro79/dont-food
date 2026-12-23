@@ -53,6 +53,8 @@ func build():
 			var size = rangef(.04,.31)
 			rock(land.point(p),Vector3(size,size*.68,size*.92),rangef(0,TAU))
 	litter()
+	for p in [Vector2(-16,14),Vector2(-18,17),Vector2(-11,21),Vector2(-14,19)]:
+		tree(p,rangef(6.7,9.2),true,false)
 	finish()
 
 func litter():
@@ -141,7 +143,7 @@ func woodland():
 	tree(Vector2(-7.3,5.5),4.65,false,true)
 	tree(Vector2(-16,9.3),6.1,true,true)
 	tree(Vector2(7.7,-14.5),9.2,true,true)
-	for p in [Vector2(-9.6,8),Vector2(-7,12),Vector2(6.6,-7.2),Vector2(-6,-19),Vector2(0,-24),Vector2(10,-6)]:
+	for p in [Vector2(-9.6,8),Vector2(-7,12),Vector2(6.6,-7.2),Vector2(-9,-23),Vector2(0,-24),Vector2(10,-6)]:
 		tree(p,rangef(4.3,7.4),rng.randf()<.55,true)
 	for i in 355:
 		var p = Vector2(rangef(-40,40),rangef(-51,28))

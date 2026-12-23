@@ -48,8 +48,9 @@ void fragment() {
 		float moss = smoothstep(.45,.82,axis.y + 1.8*(patchiness-.51) + .67*(value-.5));
 		color = mix(COLOR.rgb,vec3(.245,.29,.12),moss*.87);
 		if (bark) {
-			float groove = sin(world.x*68.+world.z*44.+2.*value+sin(world.y*3.));
-			color *= .92+.12*groove;
+			float groove = noise_at(vec2(world.x*19.+world.z*15.+cloud*4.,world.y*1.6));
+			color = mix(COLOR.rgb,vec3(.205,.246,.132),moss*.52);
+			color *= .74+.36*groove;
 		}
 		color *= (.78+.22*axis.y) * (.78+.28*smoothstep(.28,.65,patchiness));
 		ROUGHNESS = mix(.86,.61,wet*rain);
