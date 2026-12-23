@@ -42,7 +42,7 @@ func reset_camera():
 	arm.spring_length = 3.9
 	arm.rotation.x = -.345
 	camera.fov = 46
-	camera.h_offset = .44
+	camera.h_offset = .5
 
 func atmosphere():
 	var sky = Sky.new()
@@ -56,25 +56,33 @@ func atmosphere():
 	climate.sky = sky
 	climate.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	climate.ambient_light_color = Color("c2d0dc")
-	climate.ambient_light_energy = .52
+	climate.ambient_light_energy = .47
 	climate.fog_enabled = true
-	climate.fog_light_color = Color("90afc5")
+	climate.fog_light_color = Color("8299ab")
 	climate.fog_mode = Environment.FOG_MODE_DEPTH
 	climate.fog_depth_begin = 5.0
-	climate.fog_depth_end = 56.0
-	climate.fog_depth_curve = 1.16
+	climate.fog_depth_end = 61.0
+	climate.fog_depth_curve = 1.26
 	climate.fog_density = .91
 	climate.fog_sky_affect = .4
 	var environment = WorldEnvironment.new()
 	environment.environment = climate
 	add_child(environment)
-	sun.rotation_degrees = Vector3(-54,53,0)
+	sun.rotation_degrees = Vector3(-43,-136,0)
 	sun.light_color = Color("fff2df")
-	sun.light_energy = .39
+	sun.light_energy = .32
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 46
 	sun.shadow_blur = 2.0
 	add_child(sun)
+	# Cool bounce from the open sky along the wet edge of the shelter.
+	var bounce = OmniLight3D.new()
+	bounce.position = Vector3(-10,3,-4.75)
+	bounce.omni_range = 9.5
+	bounce.light_color = Color("dceaff")
+	bounce.light_energy = 1.45
+	bounce.light_specular = .2
+	add_child(bounce)
 
 func water_plane(at: Vector3, size: Vector2, speed: float, waterfall := false):
 	var sheet = PlaneMesh.new()
@@ -96,14 +104,14 @@ func water_plane(at: Vector3, size: Vector2, speed: float, waterfall := false):
 func water():
 	water_plane(Vector3(0,Terrain.RIVER_LEVEL,-29),Vector2(87,18),.96)
 	water_plane(Vector3(-7.3,Terrain.POOL_LEVEL,-2.6),Vector2(4.5,4.2),.23)
-	water_plane(Vector3(-7.98,1.02,-2.6),Vector2(.74,2.15),1.25,true)
+	water_plane(Vector3(-7.96,.91,-2.6),Vector2(.74,1.89),1.25,true)
 
 func rainfall():
 	var drops = MultiMesh.new()
 	drops.transform_format = MultiMesh.TRANSFORM_3D
 	drops.use_custom_data = true
 	var streak = QuadMesh.new()
-	streak.size = Vector2(.018,.58)
+	streak.size = Vector2(.021,.67)
 	rain_material.shader = preload("rain.gdshader")
 	streak.material = rain_material
 	drops.mesh = streak
@@ -119,8 +127,8 @@ func rainfall():
 		var spray = 0.0
 		if i >= 4400:
 			var cluster = i % 5
-			var x: float = [-12.6,-11.2,-9.6,-9.25,-7.7][cluster] + forest.rangef(-.09,.09)
-			location = terrain.point(Vector2(x,-5.95+forest.rangef(-.09,.09)))
+			var x: float = [-12.6,-11.2,-9.6,-9.25,-7.7][cluster] + forest.rangef(-.14,.14)
+			location = terrain.point(Vector2(x,-5.95+forest.rangef(-.14,.14)))
 			altitude = 3.65
 			speed = forest.rangef(1.7,2.1)
 			if i >= 4620:
@@ -146,6 +154,9 @@ func _process(delta):
 		reset_camera()
 	var p = Vector2(player.position.x,player.position.z)
 	var inside = p.distance_to(Terrain.HOLLOW)<2.95 and player.position.y<2.0
+	var cover = 1.0-smoothstep(2.4,4.0,p.distance_to(Terrain.HOLLOW))
+	camera.fov = lerpf(46.0,51.0,cover)
+	camera.h_offset = lerpf(.5,.76,cover)
 	var by_water = p.distance_to(Terrain.SEEP)<2.35 and player.position.y<1.2
 	var use = player.intent.interact
 	player.intent.interact = false
@@ -157,7 +168,7 @@ func _process(delta):
 		forest.ground_material.set_shader_parameter("rain",rain)
 		forest.stone_material.set_shader_parameter("rain",rain)
 		climate.fog_density = lerpf(.63,.91,rain)
-		sun.light_energy = lerpf(.88,.39,rain)
+		sun.light_energy = lerpf(.74,.32,rain)
 	if by_water and use:
 		drank = true
 		message_time = 3.0

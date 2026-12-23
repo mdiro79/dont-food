@@ -5,9 +5,15 @@ var level
 var player
 
 func _initialize():
-	change_scene_to_file("res://wilderness/valley.tscn")
+	if change_scene_to_file("res://wilderness/valley.tscn") != OK:
+		quit(1)
+		return
 	await scene_changed
 	level = current_scene
+	if not level.get("player"):
+		push_error("The valley did not initialize")
+		quit(1)
+		return
 	player = level.player
 	for i in 12:
 		await physics_frame

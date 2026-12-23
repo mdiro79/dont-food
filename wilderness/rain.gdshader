@@ -9,12 +9,14 @@ void vertex() {
 	if (INSTANCE_CUSTOM.w > .5) {
 		// Low arcs of spray at the rock lip and the foot of the spring.
 		y = t*(1.-t)*INSTANCE_CUSTOM.z;
-		VERTEX.y *= .085;
+		VERTEX.y *= .14;
+		VERTEX.x *= 2.2;
 		VERTEX.x += .31*t;
 	}
 	VERTEX.y += y;
 	VERTEX.x += .03*y;
 	fade = (1.-t*.56)*strength;
+	if (INSTANCE_CUSTOM.w > .5) fade *= 3.;
 	if (INSTANCE_CUSTOM.w > .9) fade = 1.;
 }
 

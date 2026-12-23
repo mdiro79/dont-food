@@ -4,12 +4,11 @@ extends RefCounted
 const Terrain = preload("terrain.gd")
 const ROCK = Color("515255")
 const WOOD = Color("654737")
-const CONIFER = Color("7db9a9")
+const Trees = preload("trees.gd")
 const FERN = Rect2(24,132,107,74)
 const GRASS = Rect2(214,157,72,48)
 const REED = Rect2(44,331,54,112)
-const BUSH = Rect2(116,347,70,72)
-const LEAVES = Rect2(10,65,191,142)
+const BUSH = Rect2(442,386,63,54)
 const ATLAS = Vector2(720,537.6)
 
 var land: Terrain
@@ -18,7 +17,8 @@ var solids = StaticBody3D.new()
 var rng = RandomNumberGenerator.new()
 var rocks = SurfaceTool.new()
 var logs = SurfaceTool.new()
-var crowns = SurfaceTool.new()
+var trees: Trees
+var geology = RandomNumberGenerator.new()
 var herbs = SurfaceTool.new()
 var stone_material: ShaderMaterial
 var wood_material: ShaderMaterial
@@ -29,7 +29,7 @@ func _init(parent: Node3D, terrain: Terrain):
 	land = terrain
 	rng.seed = 3028
 	root.add_child(solids)
-	for batch in [rocks,logs,crowns,herbs]:
+	for batch in [rocks,logs,herbs]:
 		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	stone_material = ShaderMaterial.new()
 	stone_material.shader = preload("stone.gdshader")
@@ -38,11 +38,12 @@ func _init(parent: Node3D, terrain: Terrain):
 	ground_material.set_shader_parameter("ground",true)
 	wood_material = stone_material.duplicate()
 	wood_material.set_shader_parameter("bark",true)
-	for batch in [crowns,herbs]:
-		var mat = ShaderMaterial.new()
-		mat.shader = preload("foliage.gdshader")
-		mat.set_shader_parameter("sheet",preload("canopy.jpg") if batch == crowns else preload("undergrowth.jpg"))
-		batch.set_material(mat)
+	trees = Trees.new(wood_material)
+	geology.seed = 9764
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("foliage.gdshader")
+	mat.set_shader_parameter("sheet",preload("undergrowth.jpg"))
+	herbs.set_material(mat)
 
 func display(mesh: Mesh, label: String, solid: bool = false):
 	var instance = MeshInstance3D.new()
@@ -68,7 +69,6 @@ func finish():
 	logs.set_material(wood_material)
 	display(rocks.commit(),"Outcrops",true)
 	display(logs.commit(),"Deadwood")
-	display(crowns.commit(),"Canopies")
 	display(herbs.commit(),"Understory")
 
 func rangef(low: float, high: float) -> float:
@@ -85,32 +85,54 @@ func tri(batch: SurfaceTool, a: Vector3,b: Vector3,c: Vector3, color: Color):
 	batch.add_vertex(b)
 	batch.add_vertex(c)
 
-# Four irregular rings form undercut bases, fracture planes and beveled lips.
+# Blend the side planes into worn edges while retaining the broad fracture faces.
 func rock(center: Vector3, size: Vector3, spin: float = 0, tilt: float = 0):
-	var corners: Array[Vector3] = []
+	var large = size.length() > .84
+	var sides = 17 if large else 8
+	var profile = [Vector2(.01,-1),Vector2(.8,-.94),Vector2(.97,-.72),Vector2(1,.32),
+		Vector2(.94,.73),Vector2(.8,.92),Vector2(.48,1),Vector2(.01,1.02)]
+	if not large:
+		profile = [Vector2(.02,-1),Vector2(1,-.38),Vector2(.79,.71),Vector2(.02,1)]
 	var rotation = Basis(Vector3.UP,spin) * Basis(Vector3.FORWARD,tilt)
-	for i in 9:
-		var d = radial(i*TAU/9.0+rangef(-.13,.13))
-		d /= maxf(absf(d.x),absf(d.z))
-		corners.append(d*rangef(.84,1.04))
-	var color = ROCK * rangef(.74,1.14)
-	var prev: Array[Vector3] = []
-	for row in 4:
-		var ring: Array[Vector3] = []
+	var tone = ROCK * geology.randf_range(.8,1.18)
+	var corners = []
+	var rings = []
+	var normals = []
+	var angle = geology.randf_range(0,TAU)
+	for i in sides:
+		var d = radial(angle + i*TAU/sides + geology.randf_range(-.06,.06))
+		var bevel = pow(pow(absf(d.x),4) + pow(absf(d.z),4),.25)
+		corners.append(d * geology.randf_range(.91,1.05) / bevel)
+	for row in profile:
+		var ring = []
 		for corner in corners:
-			var v: Vector3 = corner * [0.63,1.0,.93,.65][row] * rangef(.88,1.10)
-			v.y = [-1.0,-.49,.47,1.0][row] + rangef(-.12,.12)
+			var v: Vector3 = corner*row.x*geology.randf_range(.94,1.04)
+			v.y = row.y + row.x*(geology.randf_range(-.067,.067)+corner.x*.065)
 			ring.append(center + rotation*(size*v))
-		for i in ring.size():
-			var j = (i+1)%ring.size()
-			if row>0:
-				tri(rocks,prev[i],prev[j],ring[i],color)
-				tri(rocks,ring[i],prev[j],ring[j],color)
-			if row==3:
-				tri(rocks,ring[i],ring[j],center+rotation*Vector3.UP*size.y*1.04,color)
-			if row==0:
-				tri(rocks,ring[j],ring[i],center-rotation*Vector3.UP*size.y,color)
-		prev = ring
+		rings.append(ring)
+	for r in rings.size():
+		var row = []
+		for i in sides:
+			var tangent: Vector3 = rings[r][(i+1)%sides]-rings[r][i-1]
+			var vertical: Vector3 = rings[mini(r+1,rings.size()-1)][i]-rings[maxi(r-1,0)][i]
+			row.append(vertical.cross(tangent).normalized())
+		normals.append(row)
+	for r in range(1,rings.size()):
+		rocks.set_color(tone*lerpf(.54,1.08,float(r)/rings.size()))
+		for i in sides:
+			var j = (i+1)%sides
+			var face: Vector3 = (rings[r][i]-rings[r-1][i]).cross(rings[r-1][j]-rings[r-1][i]).normalized()
+			for index in [Vector2i(r-1,i),Vector2i(r-1,j),Vector2i(r,i),Vector2i(r,i),Vector2i(r-1,j),Vector2i(r,j)]:
+				rocks.set_normal(normals[index.x][index.y].lerp(face,.22).normalized())
+				rocks.add_vertex(rings[index.x][index.y])
+	for i in sides:
+		var j = (i+1)%sides
+		tri(rocks,rings[-1][i],rings[-1][j],center+rotation*Vector3.UP*size.y*1.02,tone)
+		tri(rocks,rings[0][j],rings[0][i],center-rotation*Vector3.UP*size.y,tone)
+	if large:
+		var foot = Vector2(center.x,center.z)
+		if center.y-size.y < land.height(foot)+.5:
+			land.shade(foot,maxf(size.x,size.z)*1.45)
 
 func outcrop(x: float,z: float,sx: float,sy: float,sz: float,turn: float = 0,tilt: float = 0):
 	rock(land.point(Vector2(x,z))+Vector3.UP*sy*.67,Vector3(sx,sy,sz),turn,tilt)
@@ -134,56 +156,26 @@ func foliage(batch: SurfaceTool, bottom: Vector3, right: Vector3, up: Vector3, r
 		batch.set_uv((rect.position+Vector2(uv.x,1-uv.y)*rect.size)/ATLAS)
 		batch.add_vertex(bottom + right*(uv.x-.5) + up*uv.y)
 
-func clump(base: Vector3, width: float, depth: float, tint: Color):
-	var spin = rangef(0,PI)
-	for i in 3:
-		var d = radial(spin+i*PI/3)
-		foliage(crowns,base,d*width,Vector3.UP*depth+d.cross(Vector3.UP)*width*.19,LEAVES,tint)
-
 func tree(p: Vector2, height: float, fir: bool, solid: bool):
-	var foot = land.point(p) - Vector3.UP*.14
-	var radius = height*rangef(.022,.038)
-	var step = Vector3(rangef(-.055,.055),1,rangef(-.055,.055))*height
-	var fork = foot+step*.42+Vector3(.32*sin(p.x*12.7),0,.29*cos(p.y))
-	branch(foot,fork,radius*1.25,radius*.75)
-	branch(fork,foot+step,radius*.75,.04)
+	var scale = height / 8.0
+	var instance = MeshInstance3D.new()
+	instance.mesh = trees.mesh(fir,solid,rng.randi_range(0,3))
+	instance.position = land.point(p)
+	instance.scale = Vector3.ONE*scale
+	instance.rotation.y = rangef(0,TAU)
+	if not solid:
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(instance)
 	if solid:
 		var shape = CylinderShape3D.new()
-		shape.radius = radius
-		shape.height = height*.78
-		collider(shape,foot+step*.39)
-		for n in 5:
-			var spread = radial(n*1.257+rangef(-.35,.35))
-			branch(foot+Vector3.UP*radius*3,foot+spread*radius*4.3,radius*.72,.055)
-	if not solid:
-		if fir:
-			for i in 5:
-				clump(foot+step*(.22+i*.147),height*(.45-.078*i),height*.355,CONIFER*.78)
-		else:
-			clump(foot+step*.34,height*.73,height*.74,Color(.86,1,.95))
-		return
-	if fir:
-		for layer in 8:
-			var anchor = foot+step*(.22+layer*.101)
-			var width = height*(.22-layer*.022)
-			for i in 5:
-				var d = radial(1.257*i+layer*2.35)
-				var end = anchor+d*width-Vector3.UP*width*.49
-				foliage(crowns,end,d.cross(Vector3.UP)*width*.93,(anchor-end)+Vector3.UP*width*.62,LEAVES,CONIFER*rangef(.58,.93))
-				foliage(crowns,end,d*width*.69,Vector3.UP*width*.60,LEAVES,CONIFER*.76)
-		clump(foot+step*.89,height*.095,height*.19,CONIFER)
-	else:
-		var spin = rangef(0,TAU)
-		for i in 8:
-			var t = .5+i*.059
-			var d = radial(spin+i*2.4)
-			var tip = foot+step*t+d*(1.17-t)*height*.33
-			branch(foot+step*(t-.21),tip,radius*.54,.035)
-			clump(tip-Vector3.UP*height*.11,height*rangef(.24,.36),height*.32,Color(.93,1,.91)*rangef(.72,1.0))
+		shape.radius = scale*.32
+		shape.height = height*.75
+		collider(shape,instance.position+Vector3.UP*height*.375)
+		land.shade(p,scale*2.15)
 
 func plant(p: Vector2, scale: float, rect: Rect2):
 	var base = land.point(p)-Vector3.UP*.04
-	var tint = Color(.87,1,.86)*rangef(.68,1.0)
+	var tint = Color(.79,.85,.77)*rangef(.68,1.0)
 	var spin = rangef(0,PI)
 	for i in 3:
 		var d = radial(spin+i*PI/3)

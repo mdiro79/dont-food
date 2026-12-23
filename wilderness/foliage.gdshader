@@ -13,8 +13,8 @@ void fragment() {
 	if (length(VERTEX)<1.9) discard;
 	vec3 ink = texture(sheet,UV).rgb;
 	float paper = min(ink.b,ink.r);
-	if (paper>.49 || ink.g<ink.r*.93) discard;
-	vec3 leaf = ink * vec3(.79,.90,1.04) + vec3(.015,.045,.055);
+	if (paper>.345 || ink.g<ink.r*.98) discard;
+	vec3 leaf = ink * vec3(.84,.86,.87) + vec3(.015,.045,.055);
 	leaf *= COLOR.rgb * (.62+.52*UV2.y);
 	ALBEDO = OUTPUT_IS_SRGB ? leaf : pow(leaf,vec3(2.2));
 }

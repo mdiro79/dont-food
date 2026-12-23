@@ -12,9 +12,11 @@ const OUTLET = [Vector2(-5,-5), Vector2(-3,-10), Vector2(2,-16), Vector2(0,-22),
 const CELL = 0.45
 const SIZE = 202
 
+var occlusion = PackedFloat32Array()
 var noise = FastNoiseLite.new()
 
 func _init():
+	occlusion.resize(SIZE*SIZE)
 	noise.seed = 318
 	noise.frequency = 0.16
 	noise.fractal_octaves = 4
@@ -28,7 +30,10 @@ func height(p: Vector2) -> float:
 	var dist = absf(z-river(x))
 	var slope = 4.65 * smoothstep(-3.8, 11.6, z)
 	slope += .52 * smoothstep(5, 9.5, z)
-	var hill = smoothstep(13, 30, absf(x)) * 9 + smoothstep(12, 27, z) * 7
+	# Leave a saddle to the southwest so the shelter looks out over the canopy.
+	var saddle = smoothstep(4,14,-x)*smoothstep(-2,9,z)
+	slope *= 1.0-.98*saddle
+	var hill = (smoothstep(13, 30, absf(x)) * 9 + smoothstep(12, 27, z) * 7)*(1.0-.94*saddle)
 	hill += 11 * smoothstep(1, 21, river(x)-z)
 	var rough = noise.get_noise_2d(x,z)
 	var base = slope + hill + rough * (0.32 + hill*0.47) + 0.07*sin(2.4*x+z)
@@ -51,6 +56,15 @@ func distance_to_route(p: Vector2) -> float:
 			d = minf(d,p.distance_squared_to(closest))
 	return sqrt(d)
 
+func shade(p: Vector2, radius: float):
+	var origin = Vector2i(p/CELL) + Vector2i(100,125)
+	var steps = ceili(radius/CELL)
+	for row in range(maxi(0,origin.y-steps),mini(SIZE,origin.y+steps+1)):
+		for col in range(maxi(0,origin.x-steps),mini(SIZE,origin.x+steps+1)):
+			var distance = p.distance_to(Vector2(col-100,row-125)*CELL)
+			var index = row*SIZE+col
+			occlusion[index] = maxf(occlusion[index],1.0-smoothstep(radius*.31,radius,distance))
+
 func surface(material: Material) -> ArrayMesh:
 	var vertices = PackedVector3Array()
 	var colors = PackedColorArray()
@@ -64,7 +78,7 @@ func surface(material: Material) -> ArrayMesh:
 			var cover = 1.0-smoothstep(2.5,4.8,p.distance_to(HOLLOW))
 			dirt = maxf(dirt,cover)
 			vertices.append(Vector3(p.x,h,p.y))
-			colors.append(Color(dirt,cover,clampf(0.5+n,0,1)))
+			colors.append(Color(dirt,cover,clampf(0.5+n,0,1),1.0-occlusion[row*SIZE+col]*.58))
 			if col>0 and row>0:
 				var k = row*SIZE+col
 				indices.append_array(PackedInt32Array([k-SIZE-1,k-SIZE,k,k-SIZE-1,k,k-1]))

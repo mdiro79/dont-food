@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dont Food · مقایسهٔ دره</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:2vw;max-width:1380px;color:#e8e7d8;background:#101818;font:16px/1.7 Tahoma,sans-serif}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:21px;margin:0}
+button{color:#c6d6cb;border:1px solid #425950;background:transparent;border-radius:6px;padding:5px 13px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:#102019;background:#e6c997}
+section{position:relative;aspect-ratio:16/9;margin:14px 0;overflow:hidden;--split:50%;touch-action:pan-y;cursor:ew-resize}
+img{position:absolute;width:100%;height:100%;pointer-events:none}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+i{position:absolute;left:var(--split);background:#f8e4bc;height:100%;width:2px}
+i:after{content:"↔";position:absolute;top:50%;transform:translate(-50%,-50%);background:#f8e4bc;color:#132521;border-radius:50%;width:32px;text-align:center;left:1px}
+input[type=range]{accent-color:#e6c997;flex:1}
+</style>
+<header><h1>مقایسهٔ محیط دره</h1><nav>
+<button>ورودی</button><button>پناهگاه</button><button>درخت‌ها</button><button>رودخانه</button>
+</nav><label id="option"><input id="target" type="checkbox"> مقایسه با مرجع</label></header>
+<section dir="ltr"><img id="right" alt="نسخهٔ جدید"><img id="left" alt="قبل یا مرجع"><i></i></section>
+<footer dir="ltr"><span id="label">قبل</span><input type="range" aria-label="مرز تصاویر" min="0" max="100"><span>بعد</span></footer>
+<script>
+const frames = /*FRAMES*/[];
+const buttons = [...document.querySelectorAll("button")];
+const stage = document.querySelector("section");
+const range = document.querySelector("input[type=range]");
+const target = document.querySelector("#target");
+let active = 0;
+function select(index) {
+  active = index;
+  const [before, after, reference] = frames[index];
+  const useTarget = reference && target.checked;
+  document.querySelector("#option").hidden = !reference;
+  document.querySelector("#label").textContent = useTarget ? "مرجع" : "قبل";
+  document.querySelector("#left").src = useTarget ? reference : before;
+  document.querySelector("#right").src = after;
+  buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === index));
+}
+function reposition(event) {
+  const box = stage.getBoundingClientRect();
+  range.value = 100 * (event.clientX - box.left) / box.width;
+  range.oninput();
+}
+buttons.forEach((button, index) => button.onclick = () => select(index));
+target.onchange = () => select(active);
+range.oninput = () => stage.style.setProperty("--split", range.value + "%");
+stage.onpointerdown = event => {
+  stage.setPointerCapture(event.pointerId);
+  reposition(event);
+};
+stage.onpointermove = event => {
+  if (stage.hasPointerCapture(event.pointerId)) reposition(event);
+};
+select(0);
+</script>
+</html>
