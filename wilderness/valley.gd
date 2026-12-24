@@ -105,7 +105,7 @@ func water_plane(at: Vector3, size: Vector2, speed: float, waterfall := false):
 	add_child(surface)
 
 func water():
-	water_plane(Vector3(0,Terrain.RIVER_LEVEL,-29),Vector2(87,18),.96)
+	water_plane(Vector3(0,Terrain.RIVER_LEVEL,-33),Vector2(171,31),.96)
 	water_plane(Vector3(-7.3,Terrain.POOL_LEVEL,-2.6),Vector2(4.5,4.2),.23)
 	water_plane(Vector3(-7.96,.91,-2.6),Vector2(.74,1.89),1.25,true)
 
@@ -118,17 +118,20 @@ func rainfall():
 	rain_material.shader = preload("rain.gdshader")
 	streak.material = rain_material
 	drops.mesh = streak
-	drops.instance_count = 4850
-	drops.custom_aabb = AABB(Vector3(-20,-3,-35),Vector3(40,26,54))
+	drops.instance_count = 9650
+	drops.custom_aabb = AABB(Vector3(-59,-4,-42),Vector3(118,42,69))
 	for i in drops.instance_count:
 		var p = Vector2(forest.rangef(-19,19),forest.rangef(-33,18))
+		if i >= 4850:
+			var side = -1.0 if i%2==0 else 1.0
+			p = Vector2(side*forest.rangef(19,58),forest.rangef(-41,26))
 		var location = terrain.point(p)
 		if absf(p.x+10)<5.4 and p.y< -5.73 and p.y> -14:
 			location.y = 5.2
 		var speed = forest.rangef(.88,1.3)
 		var altitude = 12.0
 		var spray = 0.0
-		if i >= 4400:
+		if i >= 4400 and i < 4850:
 			var cluster = i % 5
 			var x: float = [-12.6,-11.2,-9.6,-9.25,-7.7][cluster] + forest.rangef(-.14,.14)
 			location = terrain.point(Vector2(x,-5.95+forest.rangef(-.14,.14)))

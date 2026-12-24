@@ -40,7 +40,10 @@ func build():
 			var x: float = side*rangef(16,19)
 			if (x<0 and z>0) or absf(z-land.river(x))<3:
 				continue
-			outcrop(x,z,rangef(2,3.5),rangef(2,5),rangef(2.4,3.4),rangef(-.22,.22))
+			var size = Vector3(rangef(2,3.5),rangef(2,5),rangef(2.4,3.4))
+			var turn = rangef(-.22,.22)
+			if land.distance_to_route(Vector2(x,z)) > 4.1:
+				outcrop(x,z,size.x,size.y,size.z,turn)
 	for i in 23:
 		var x = rangef(-16,16)
 		if x > -6:
@@ -73,7 +76,52 @@ func build():
 	litter()
 	for p in [Vector2(-16,14),Vector2(-18,17),Vector2(-11,21),Vector2(-14,19)]:
 		tree(p,rangef(6.7,9.2),true,false)
+	outer_forest()
 	finish()
+
+func outer_forest():
+	rng.seed = 63413
+	var pine = preload("grove/model13.glb")
+	var reeds = preload("grove/model6.glb")
+	var ledge = preload("grove/model12.glb")
+	var roots = preload("grove/model8.glb")
+	var deadwood = preload("grove/model11.glb")
+	for p in [Vector2(-22,16),Vector2(-30,9),Vector2(-37,-6),Vector2(-42,-15),Vector2(22,-6),Vector2(35,-17),Vector2(46,-12),Vector2(52,-17)]:
+		var height = rangef(7.5,10.5)
+		specimen(pine,p,height,rangef(0,TAU),.04)
+		var trunk = CylinderShape3D.new()
+		trunk.radius = .34
+		trunk.height = height*.7
+		collider(trunk,land.point(p)+Vector3.UP*trunk.height*.5)
+	for p in [Vector2(-25,7),Vector2(-34,-1),Vector2(-41,-13),Vector2(23,-16),Vector2(37,-16),Vector2(48,-14)]:
+		specimen(roots,p,rangef(.65,1.25),rangef(0,TAU))
+		specimen(deadwood,p+Vector2(-1.5,1.7),rangef(.32,.54),rangef(0,TAU))
+	for side in [-1,1]:
+		for i in 98:
+			var x = side*rangef(19,78)
+			var p = Vector2(x,rangef(-65,42))
+			if not open_ground(p,3.6) or p.distance_to(Terrain.MEADOW_CENTER)<8.7:
+				continue
+			if absf(p.y-land.river(x)) > land.channel_width(x)+1.2:
+				tree(p,rangef(5,11.5),rng.randf()<.58,absf(x)<62)
+		for i in 16:
+			var x = side*(22.0+i*2.35)
+			var p = Vector2(x,land.river(x)-land.channel_width(x)-5.8)
+			outcrop(p.x,p.y,rangef(2.4,4.5),rangef(2.7,5.6),rangef(2,3.6),rangef(-.6,.6))
+			if i%3==0:
+				specimen(ledge,p+Vector2(0,3.6),rangef(1.2,2.2),rangef(-.7,.7))
+			var bank = Vector2(x,land.river(x)+land.channel_width(x)+1.0)
+			specimen(reeds,bank,rangef(.55,.93),rangef(0,TAU),.22)
+			for j in 4:
+				plant(bank+Vector2(rangef(-1,1),rangef(-.5,1.0)),rangef(.35,.8),REED)
+	for i in 1250:
+		var p = Vector2(rangef(-55,58),rangef(-39,25))
+		var edge = land.distance_to_route(p)
+		if absf(p.x)<16 or edge<1.12 or absf(p.y-land.river(p.x))<land.channel_width(p.x):
+			continue
+		var variation = rng.randf()
+		var kind = GRASS if variation<.76 else (FERN if variation<.94 else BUSH)
+		plant(p,rangef(.26,.64),kind)
 
 func litter():
 	var leaves = SurfaceTool.new()

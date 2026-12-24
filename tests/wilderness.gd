@@ -22,7 +22,10 @@ func _initialize():
 		quit(1)
 		return
 	Input.action_press("sprint")
-	for path in [Terrain.WEST, Terrain.EAST, Terrain.OUTLET]:
+	for path in [
+		Terrain.WEST, Terrain.EAST, Terrain.OUTLET,
+		Terrain.RIDGE, Terrain.WEST_BANK, Terrain.MEADOW, Terrain.EAST_BANK,
+	]:
 		if not await walk(path):
 			quit(1)
 			return
